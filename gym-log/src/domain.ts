@@ -13,7 +13,6 @@ export interface Machine {
   /** null until the first weight is saved. Otherwise always equal to the newest record. */
   mainWeightKg: number | null;
   additionalPlateCount: number;
-  maxAdditionalPlates: number;
   createdAt: number;
   /** When the current configuration was set. Renaming or reordering does not change it. */
   updatedAt: number;
@@ -34,6 +33,7 @@ export interface GymData {
 
 export const MAX_NAME_LENGTH = 60;
 export const MAX_WEIGHT_KG = 999;
+/** Only a sanity limit for the counter and imported files, not something to configure. */
 export const MAX_PLATES = 20;
 
 export function isValidName(value: unknown): value is string {

@@ -5,8 +5,11 @@ import * as db from '../src/db';
 import { historyOf, type Configuration } from '../src/domain';
 
 const at = (mainWeightKg: number, additionalPlateCount = 0): Configuration => ({ mainWeightKg, additionalPlateCount });
-const add = (name: string, mainWeightKg: number | null = null, maxAdditionalPlates = 1, now = 1000) =>
-  db.createMachine({ name, mainWeightKg, maxAdditionalPlates }, now);
+async function add(name: string, mainWeightKg: number | null = null, now = 1000) {
+  const machine = await db.createMachine(name, now);
+  if (mainWeightKg !== null) await db.saveConfiguration(machine.id, at(mainWeightKg), now);
+  return machine;
+}
 
 async function read(id: string) {
   const { machines, records } = await db.loadAll();
@@ -21,25 +24,25 @@ beforeEach(async () => {
 });
 
 describe('machines', () => {
-  it('creates with zero plates, trims the name and records the first weight', async () => {
-    const { id } = await add('  Chest Press ', 45, 2);
+  it('needs only a name, and starts with no weight, plates or history', async () => {
+    const { id } = await add('  Chest Press ');
     const { machine, history } = await read(id);
-    expect(machine).toMatchObject({ name: 'Chest Press', mainWeightKg: 45, additionalPlateCount: 0, maxAdditionalPlates: 2 });
-    expect(history).toHaveLength(1);
+    expect(machine).toMatchObject({ name: 'Chest Press', mainWeightKg: null, additionalPlateCount: 0 });
+    expect(history).toEqual([]);
   });
 
-  it('can be created without a weight, leaving history empty', async () => {
-    const { id } = await add('Leg Press');
-    expect((await read(id)).machine.mainWeightKg).toBeNull();
-    expect((await read(id)).history).toEqual([]);
-  });
-
-  it('rejects invalid input without writing anything', async () => {
+  it('rejects an invalid name without writing anything', async () => {
     await expect(add('   ')).rejects.toThrow();
-    await expect(add('A', -1)).rejects.toThrow();
-    await expect(add('A', Number.NaN)).rejects.toThrow();
-    await expect(add('A', 10, 1.5)).rejects.toThrow();
+    await expect(add('x'.repeat(61))).rejects.toThrow();
     expect((await db.loadAll()).machines).toEqual([]);
+  });
+
+  it('sets the first weight and plates together, as one record', async () => {
+    const { id } = await add('Biceps Curl');
+    await db.saveConfiguration(id, at(27, 3));
+    const { machine, history } = await read(id);
+    expect(machine).toMatchObject({ mainWeightKg: 27, additionalPlateCount: 3 });
+    expect(history).toHaveLength(1);
   });
 
   it('renames without touching history or the date', async () => {
@@ -88,7 +91,7 @@ describe('changing the configuration', () => {
     const { machine, history } = await read(id);
     expect(Object.keys(history[0] ?? {}).sort()).toEqual(['additionalPlateCount', 'id', 'machineId', 'mainWeightKg', 'timestamp']);
     expect(Object.keys(machine).sort()).toEqual([
-      'additionalPlateCount', 'createdAt', 'displayOrder', 'id', 'mainWeightKg', 'maxAdditionalPlates', 'name', 'updatedAt',
+      'additionalPlateCount', 'createdAt', 'displayOrder', 'id', 'mainWeightKg', 'name', 'updatedAt',
     ]);
   });
 
@@ -99,40 +102,21 @@ describe('changing the configuration', () => {
   });
 
   it('keeps the newest entry on top if the clock goes backwards', async () => {
-    const { id } = await add('A', 20, 1, 5000);
+    const { id } = await add('A', 20, 5000);
     await db.saveConfiguration(id, at(25), 1000);
     expect((await read(id)).history.map((r) => r.mainWeightKg)).toEqual([25, 20]);
   });
 
-  it.each([at(20, 2), at(20, -1), at(20, 0.5), at(-1), at(1000), at(Number.NaN)])('rejects %j', async (bad) => {
-    const { id } = await add('A', 20, 1);
+  it.each([at(20, 21), at(20, -1), at(20, 0.5), at(-1), at(1000), at(Number.NaN)])('rejects %j', async (bad) => {
+    const { id } = await add('A', 20);
     await expect(db.saveConfiguration(id, bad)).rejects.toThrow();
     expect((await read(id)).history).toHaveLength(1);
   });
 });
 
-describe('maximum plates', () => {
-  it('is independent per machine and changes nothing else', async () => {
-    const a = await add('A', 20, 1);
-    const b = await add('B', 20, 2);
-    const before = await read(a.id);
-    await db.setMaxPlates(a.id, 3);
-    const after = await read(a.id);
-    expect(after).toEqual({ ...before, machine: { ...before.machine, maxAdditionalPlates: 3 } });
-    expect((await read(b.id)).machine.maxAdditionalPlates).toBe(2);
-  });
-
-  it('cannot drop below the plates in use', async () => {
-    const { id } = await add('A', 20, 3);
-    await db.saveConfiguration(id, at(20, 2));
-    await expect(db.setMaxPlates(id, 1)).rejects.toThrow('Lower the number');
-    expect((await read(id)).machine).toMatchObject({ maxAdditionalPlates: 3, additionalPlateCount: 2 });
-  });
-});
-
 describe('correcting mistakes', () => {
   async function withHistory() {
-    const { id } = await add('A', 20, 1, 1000);
+    const { id } = await add('A', 20, 1000);
     await db.saveConfiguration(id, at(22, 1), 2000);
     await db.saveConfiguration(id, at(72, 1), 3000);
     return { id, history: (await read(id)).history };
@@ -161,15 +145,6 @@ describe('correcting mistakes', () => {
     expect((await read(id)).machine).toMatchObject({ mainWeightKg: 22, additionalPlateCount: 1, updatedAt: 2000 });
   });
 
-  it('never leaves the count above the maximum', async () => {
-    const { id } = await add('A', 20, 2);
-    await db.saveConfiguration(id, at(20, 2), 2000);
-    const latest = await db.saveConfiguration(id, at(20, 0), 3000);
-    await db.setMaxPlates(id, 0);
-    await db.deleteRecord(latest!.id);
-    expect((await read(id)).machine).toMatchObject({ additionalPlateCount: 2, maxAdditionalPlates: 2 });
-  });
-
   it('has no weight after the only entry is deleted', async () => {
     const { id } = await add('A', 20);
     await db.deleteRecord((await read(id)).history[0]!.id);
@@ -178,6 +153,15 @@ describe('correcting mistakes', () => {
 });
 
 describe('integrity', () => {
+  it('keeps working with machines saved by the first versions, which had a maximum', async () => {
+    const old = { id: 'a', name: 'Curl', mainWeightKg: 20, additionalPlateCount: 1, maxAdditionalPlates: 1, createdAt: 1, updatedAt: 1, displayOrder: 0 };
+    await db.replaceAll({ machines: [old], records: [{ id: 'r', machineId: 'a', timestamp: 1, ...at(20, 1) }] });
+    await db.saveConfiguration('a', at(20, 4), 2);
+    const { machine, history } = await read('a');
+    expect(machine.additionalPlateCount).toBe(4);
+    expect(history.map((r) => r.additionalPlateCount)).toEqual([4, 1]);
+  });
+
   it('survives closing and reopening', async () => {
     const { id } = await add('A', 20);
     const before = await read(id);

@@ -3,16 +3,8 @@ import type { Run } from '../App';
 import { Dialog } from '../components/Dialog';
 import { PlateCounter } from '../components/PlateCounter';
 import { WeightInput } from '../components/WeightInput';
-import { correctRecord, renameMachine, setMaxPlates } from '../db';
-import {
-  MAX_NAME_LENGTH,
-  MAX_PLATES,
-  formatFull,
-  formatPlates,
-  parseWeight,
-  type HistoryRecord,
-  type Machine,
-} from '../domain';
+import { correctRecord, renameMachine } from '../db';
+import { MAX_NAME_LENGTH, formatFull, parseWeight, type HistoryRecord, type Machine } from '../domain';
 
 function Actions({ onClose, disabled = false }: { onClose: () => void; disabled?: boolean }) {
   return (
@@ -59,50 +51,14 @@ export function RenameDialog({ machine, run, onClose }: { machine: Machine; run:
   );
 }
 
-interface MaxProps {
-  machine: Machine;
-  /** Plates on the machine now, or in an unsaved change. The maximum can't go below it. */
-  inUse: number;
-  run: Run;
-  onClose: () => void;
-}
-
-export function MaxPlatesDialog({ machine, inUse, run, onClose }: MaxProps) {
-  const [max, setMax] = useState(machine.maxAdditionalPlates);
-  return (
-    <Dialog title="Maximum additional plates" onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => setMaxPlates(machine.id, max)).then((done) => {
-            if (done) onClose();
-          });
-        }}
-      >
-        <div className="field">
-          <div className="field__label">{machine.name}</div>
-          <PlateCounter label="Maximum additional plates" value={max} min={inUse} max={MAX_PLATES} onChange={setMax} />
-        </div>
-        {inUse > 0 && max === inUse && (
-          <p className="muted">
-            {formatPlates(inUse)} in use. To set a lower maximum, take plates off the machine first.
-          </p>
-        )}
-        <Actions onClose={onClose} />
-      </form>
-    </Dialog>
-  );
-}
-
 interface CorrectProps {
   record: HistoryRecord;
-  maxPlates: number;
   run: Run;
   onClose: () => void;
   onDelete: () => void;
 }
 
-export function CorrectEntryDialog({ record, maxPlates, run, onClose, onDelete }: CorrectProps) {
+export function CorrectEntryDialog({ record, run, onClose, onDelete }: CorrectProps) {
   const [weight, setWeight] = useState(String(record.mainWeightKg));
   const [plates, setPlates] = useState(record.additionalPlateCount);
   const [error, setError] = useState<string | null>(null);
@@ -146,13 +102,7 @@ export function CorrectEntryDialog({ record, maxPlates, run, onClose, onDelete }
         )}
         <div className="field">
           <div className="field__label">Additional plates</div>
-          <PlateCounter
-            label="Additional plates"
-            value={plates}
-            // An old entry may have been made when the maximum was higher.
-            max={Math.max(maxPlates, record.additionalPlateCount)}
-            onChange={setPlates}
-          />
+          <PlateCounter value={plates} onChange={setPlates} />
         </div>
         <p className="muted">This fixes the entry itself. Its date stays the same.</p>
         <Actions onClose={onClose} />

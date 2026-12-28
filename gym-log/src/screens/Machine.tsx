@@ -7,10 +7,9 @@ import { WeightInput } from '../components/WeightInput';
 import { deleteMachine, deleteRecord, saveConfiguration } from '../db';
 import { formatConfiguration, formatWhen, historyOf, parseWeight, type HistoryRecord, type Machine } from '../domain';
 import type { Router } from '../router';
-import { CorrectEntryDialog, MaxPlatesDialog, RenameDialog } from './MachineDialogs';
+import { CorrectEntryDialog, RenameDialog } from './MachineDialogs';
 
-type OpenDialog =
-  { name: 'rename' | 'max' | 'delete' | 'leave' } | { name: 'correct' | 'delete-entry'; record: HistoryRecord };
+type OpenDialog = { name: 'rename' | 'delete' | 'leave' } | { name: 'correct' | 'delete-entry'; record: HistoryRecord };
 
 interface Draft {
   weight: string;
@@ -145,25 +144,8 @@ export function MachineScreen({ machine, records, run, router }: Props) {
         </section>
 
         <section className="plates" aria-label="Plates">
-          <div className="section-label">
-            Additional plates
-            <button
-              type="button"
-              className="max-button"
-              aria-label={`Maximum ${machine.maxAdditionalPlates}. Edit maximum additional plates`}
-              onClick={() => setDialog({ name: 'max' })}
-            >
-              Max {machine.maxAdditionalPlates}
-              <PencilIcon />
-            </button>
-          </div>
-          <PlateCounter
-            label="Additional plates"
-            value={plates}
-            max={machine.maxAdditionalPlates}
-            onChange={(value) => edit({ plates: value })}
-            slots
-          />
+          <div className="section-label">Additional plates</div>
+          <PlateCounter value={plates} onChange={(value) => edit({ plates: value })} />
         </section>
 
         {changed ? (
@@ -228,18 +210,9 @@ export function MachineScreen({ machine, records, run, router }: Props) {
       </button>
 
       {dialog?.name === 'rename' && <RenameDialog machine={machine} run={run} onClose={close} />}
-      {dialog?.name === 'max' && (
-        <MaxPlatesDialog
-          machine={machine}
-          inUse={Math.max(plates, machine.additionalPlateCount)}
-          run={run}
-          onClose={close}
-        />
-      )}
       {dialog?.name === 'correct' && (
         <CorrectEntryDialog
           record={dialog.record}
-          maxPlates={machine.maxAdditionalPlates}
           run={run}
           onClose={close}
           onDelete={() => setDialog({ name: 'delete-entry', record: dialog.record })}

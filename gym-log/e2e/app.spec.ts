@@ -39,14 +39,21 @@ const weight = (scope: Page | Locator) => scope.getByLabel('Main weight in kg');
 const rows = (page: Page) => page.getByRole('list', { name: 'Machines' }).getByRole('listitem');
 const entries = (page: Page) => page.locator('.entry__value');
 
-async function add(page: Page, name: string, kg = '', extraMax = 0) {
+/** Adding asks only for a name. The weight goes in on the machine's own screen. */
+async function add(page: Page, name: string, kg = '') {
   await button(page, 'Add machine').click();
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await expect(page.locator('input')).toHaveCount(1);
   await page.keyboard.type(name);
-  if (kg) await weight(page).fill(kg);
-  for (let i = 0; i < extraMax; i++) await button(page, 'Add one plate').click();
   await button(page, 'Add').click();
   await expect(machine(page, name)).toBeVisible();
+  if (!kg) return;
+  await machine(page, name).click();
+  await weight(page).fill(kg);
+  await button(page, 'Save').click();
+  await expect(entries(page)).toHaveCount(1);
+  await button(page, 'Machines').click();
+  await expect(rows(page).filter({ hasText: name })).toContainText(`${kg} kg`);
 }
 
 const offlineReady = (page: Page) =>
@@ -66,7 +73,6 @@ test('create, change, record history, undo and correct', async ({ page, site }) 
   await expect(page.getByRole('group', { name: 'Additional plates' }).locator('output')).toHaveText('0');
   await expect(button(page, 'Remove one plate')).toBeDisabled();
   await button(page, 'Add one plate').click();
-  await expect(button(page, 'Add one plate')).toBeDisabled();
   await button(page, 'Edit main weight').click();
   await expect(weight(page)).toBeFocused();
   await weight(page).fill('27,5');
@@ -106,25 +112,18 @@ test('invalid weights are explained and not saved', async ({ page, site }) => {
   await expect(entries(page)).toHaveCount(1);
 });
 
-test('maximum plates belong to one machine and respect plates in use', async ({ page, site }) => {
+test('the first weight and plates are saved together, with no maximum to set', async ({ page, site }) => {
   await page.goto(site.url);
-  await add(page, 'Curl', '20');
-  await add(page, 'Press', '40', 1);
+  await add(page, 'Press');
+  await expect(rows(page)).toHaveText([/No weight yet/]);
   await machine(page, 'Press').click();
-  await button(page, 'Add one plate').click();
-  await button(page, 'Add one plate').click();
+  await expect(page.getByText(/max/i)).toHaveCount(0);
+  await weight(page).fill('40');
+  for (let i = 0; i < 4; i++) await button(page, 'Add one plate').click();
   await button(page, 'Save').click();
-  await button(page, /Edit maximum/).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Remove one plate' })).toBeDisabled();
-  await expect(dialog).toContainText('2 plates in use');
-  await dialog.getByRole('button', { name: 'Add one plate' }).click();
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(button(page, /Maximum 3/)).toBeVisible();
-  await expect(entries(page)).toHaveText(['40 kg + 2 plates', '40 kg']);
+  await expect(entries(page)).toHaveText(['40 kg + 4 plates']);
   await button(page, 'Machines').click();
-  await machine(page, 'Curl').click();
-  await expect(button(page, /Maximum 1/)).toBeVisible();
+  await expect(rows(page)).toHaveText([/40 kg \+ 4 plates/]);
 });
 
 test('leaving with an unsaved change asks first, including on a browser back', async ({ page, site }) => {
@@ -306,7 +305,7 @@ for (const [width, height] of [[320, 568], [375, 667], [430, 932], [844, 390], [
   test(`fits ${width}×${height}`, async ({ page, site }) => {
     await page.setViewportSize({ width, height });
     await page.goto(site.url);
-    await add(page, 'Hammer Strength Iso-Lateral Wide Chest Press Machine', '888.25', 1);
+    await add(page, 'Hammer Strength Iso-Lateral Wide Chest Press Machine', '888.25');
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     expect(await fits()).toBe(true);
     await machine(page, 'Hammer').click();

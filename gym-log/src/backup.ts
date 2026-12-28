@@ -48,14 +48,12 @@ function isTimestamp(value: unknown): value is number {
 function readMachine(value: unknown, index: number): Machine {
   const fail = () => new BackupError(`Machine ${index + 1} in this file is damaged.`);
   if (!isObject(value)) throw fail();
-  const { id, name, mainWeightKg, additionalPlateCount, maxAdditionalPlates, createdAt, updatedAt, displayOrder } = value;
+  const { id, name, mainWeightKg, additionalPlateCount, createdAt, updatedAt, displayOrder } = value;
   if (
     !isId(id) ||
     !isValidName(name) ||
     !(mainWeightKg === null || isValidWeight(mainWeightKg)) ||
     !isValidPlateCount(additionalPlateCount) ||
-    !isValidPlateCount(maxAdditionalPlates) ||
-    additionalPlateCount > maxAdditionalPlates ||
     !isTimestamp(createdAt) ||
     !isTimestamp(updatedAt) ||
     typeof displayOrder !== 'number' ||
@@ -63,8 +61,9 @@ function readMachine(value: unknown, index: number): Machine {
   ) {
     throw fail();
   }
-  // Built field by field, so unknown properties never reach the database.
-  return { id, name, mainWeightKg, additionalPlateCount, maxAdditionalPlates, createdAt, updatedAt, displayOrder };
+  // Built field by field, so unknown properties never reach the database. That includes
+  // maxAdditionalPlates, which backups from the first versions still contain.
+  return { id, name, mainWeightKg, additionalPlateCount, createdAt, updatedAt, displayOrder };
 }
 
 function readRecord(value: unknown, index: number): HistoryRecord {

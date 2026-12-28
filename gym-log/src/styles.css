@@ -4,7 +4,7 @@
  * Idea      The weight is the interface. Numbers are the largest thing on every screen and
  *           always read as one phrase: "27 kg + 1 plate".
  * Colour    Black on white, or the reverse. One signal yellow, the colour of the pin in a
- *           weight stack: it fills the main action, the plates in use and the current entry.
+ *           weight stack: it fills the main action and marks the current entry.
  *           It is never used for text. Red only destroys or warns.
  * Type      13 caption, 15 secondary, 17 body, 32 numbers and titles, 112 current weight.
  *           The system face in 400, 600 and 700. Numerals are tabular.
@@ -253,7 +253,7 @@ input:focus-visible {
 
 .button--wide {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 20px;
 }
 
 .icon-button {
@@ -442,12 +442,6 @@ a.machine:active {
   border-top: 1px solid var(--line);
 }
 
-.field__label small {
-  display: block;
-  color: var(--ink-2);
-  font-size: var(--caption);
-}
-
 .field + .error,
 .field + .muted {
   padding-bottom: 12px;
@@ -464,11 +458,6 @@ a.machine:active {
 
 .name-input:focus {
   border-color: var(--ink);
-}
-
-.name-input + .field {
-  margin-top: 8px;
-  border-top: 0;
 }
 
 ::placeholder {
@@ -605,40 +594,12 @@ a.machine:active {
   opacity: 0.4;
 }
 
-.counter__value {
-  display: grid;
-  justify-items: center;
-  min-width: 48px;
-}
-
 .counter output {
+  min-width: 44px;
+  text-align: center;
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.1;
-}
-
-.slots {
-  display: flex;
-  gap: 4px;
-}
-
-.slots i {
-  width: 18px;
-  height: 8px;
-  border: 1.5px solid var(--ink-2);
-  border-radius: 3px;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-
-.slots .is-on {
-  border-color: var(--ink);
-  background: var(--accent);
-}
-
-@media (prefers-color-scheme: dark) {
-  .slots .is-on {
-    border-color: var(--accent);
-  }
 }
 
 /* Machine */
@@ -665,28 +626,12 @@ section[aria-label='Main weight'],
   height: 64px;
 }
 
-.plates .counter__value {
-  gap: 6px;
-}
-
 .plates .counter output {
+  min-width: 44px;
+  text-align: center;
   font-size: 2.75rem;
   line-height: 1;
   letter-spacing: -0.025em;
-}
-
-.max-button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--target);
-  margin-right: -10px;
-  padding: 0 12px;
-  border-radius: var(--radius-control);
-}
-
-.max-button:active {
-  background: var(--control);
 }
 
 .save-row {
@@ -830,10 +775,6 @@ li + li .entry {
 
 .dialog .field:first-of-type {
   border-top: 0;
-}
-
-.dialog .counter__value {
-  min-width: 40px;
 }
 
 .dialog .field {

@@ -150,8 +150,6 @@ function withCurrent(machine: Machine, latest: HistoryRecord | undefined): Machi
     ...machine,
     mainWeightKg: latest.mainWeightKg,
     additionalPlateCount: latest.additionalPlateCount,
-    // Only matters when an undone entry reveals one made under a higher maximum.
-    maxAdditionalPlates: Math.max(machine.maxAdditionalPlates, latest.additionalPlateCount),
     updatedAt: latest.timestamp,
   };
 }
@@ -167,40 +165,21 @@ export function loadAll(): Promise<GymData> {
   });
 }
 
-export interface NewMachine {
-  name: string;
-  mainWeightKg: number | null;
-  maxAdditionalPlates: number;
-}
-
-export function createMachine(input: NewMachine, now = Date.now()): Promise<Machine> {
+export function createMachine(newName: string, now = Date.now()): Promise<Machine> {
   return transact('readwrite', async (stores) => {
-    const name = input.name.trim();
+    const name = newName.trim();
     check(isValidName(name), 'Enter a name.');
-    check(input.mainWeightKg === null || isValidWeight(input.mainWeightKg), 'Enter a valid weight.');
-    check(isValidPlateCount(input.maxAdditionalPlates), 'Choose a valid maximum.');
     const existing = await getMachines(stores);
     const machine: Machine = {
       id: newId(),
       name,
-      mainWeightKg: input.mainWeightKg,
+      mainWeightKg: null,
       additionalPlateCount: 0,
-      maxAdditionalPlates: input.maxAdditionalPlates,
       createdAt: now,
       updatedAt: now,
       displayOrder: existing.reduce((next, m) => Math.max(next, m.displayOrder + 1), 0),
     };
     stores.machines.add(machine);
-    if (input.mainWeightKg !== null) {
-      const record: HistoryRecord = {
-        id: newId(),
-        machineId: machine.id,
-        timestamp: now,
-        mainWeightKg: input.mainWeightKg,
-        additionalPlateCount: 0,
-      };
-      stores.records.add(record);
-    }
     return machine;
   });
 }
@@ -213,27 +192,12 @@ export function renameMachine(id: string, newName: string): Promise<void> {
   });
 }
 
-export function setMaxPlates(id: string, maxAdditionalPlates: number): Promise<void> {
-  return transact('readwrite', async (stores) => {
-    check(isValidPlateCount(maxAdditionalPlates), 'Choose a valid maximum.');
-    const machine = await getMachine(stores, id);
-    check(
-      maxAdditionalPlates >= machine.additionalPlateCount,
-      'Lower the number of additional plates first.',
-    );
-    stores.machines.put({ ...machine, maxAdditionalPlates });
-  });
-}
-
 /** Records a change. Returns the new record, or null when nothing differs. */
 export function saveConfiguration(id: string, next: Configuration, now = Date.now()): Promise<HistoryRecord | null> {
   return transact('readwrite', async (stores) => {
     const machine = await getMachine(stores, id);
     check(isValidWeight(next.mainWeightKg), 'Enter a valid weight.');
-    check(
-      isValidPlateCount(next.additionalPlateCount) && next.additionalPlateCount <= machine.maxAdditionalPlates,
-      `This machine takes at most ${machine.maxAdditionalPlates} additional plates.`,
-    );
+    check(isValidPlateCount(next.additionalPlateCount), 'Choose a valid number of plates.');
     if (next.mainWeightKg === machine.mainWeightKg && next.additionalPlateCount === machine.additionalPlateCount) {
       return null;
     }
@@ -256,13 +220,9 @@ export function saveConfiguration(id: string, next: Configuration, now = Date.no
 export function correctRecord(recordId: string, fixed: Configuration): Promise<void> {
   return transact('readwrite', async (stores) => {
     check(isValidWeight(fixed.mainWeightKg), 'Enter a valid weight.');
+    check(isValidPlateCount(fixed.additionalPlateCount), 'Choose a valid number of plates.');
     const record = await getRecord(stores, recordId);
     const machine = await getMachine(stores, record.machineId);
-    check(
-      isValidPlateCount(fixed.additionalPlateCount) &&
-        fixed.additionalPlateCount <= Math.max(machine.maxAdditionalPlates, record.additionalPlateCount),
-      `This machine takes at most ${machine.maxAdditionalPlates} additional plates.`,
-    );
     const corrected: HistoryRecord = {
       ...record,
       mainWeightKg: fixed.mainWeightKg,
