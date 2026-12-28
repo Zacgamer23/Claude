@@ -1,0 +1,328 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { serve } from '../scripts/serve-dist.mjs';
+
+interface Site {
+  url: string;
+  dir: string;
+  stop: () => void;
+}
+
+/** Every test gets its own copy of the production build, under a project path like GitHub Pages. */
+const test = base.extend<{ site: Site }>({
+  site: async ({ page }, use) => {
+    const dir = mkdtempSync(join(tmpdir(), 'gym-log-'));
+    cpSync('dist', dir, { recursive: true });
+    const server = await serve({ dir, port: 0, base: '/some-repo/' });
+    const stop = () => {
+      server.closeAllConnections();
+      server.close();
+    };
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(String(error)));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !m.text().includes('ERR_CONNECTION_REFUSED')) problems.push(m.text());
+    });
+    await use({ url: `http://localhost:${(server.address() as AddressInfo).port}/some-repo/`, dir, stop });
+    stop();
+    rmSync(dir, { recursive: true });
+    expect(problems).toEqual([]);
+  },
+});
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const machine = (page: Page, name: string) => page.getByRole('link', { name });
+const weight = (scope: Page | Locator) => scope.getByLabel('Main weight in kg');
+const rows = (page: Page) => page.getByRole('list', { name: 'Machines' }).getByRole('listitem');
+const entries = (page: Page) => page.locator('.entry__value');
+
+async function add(page: Page, name: string, kg = '', extraMax = 0) {
+  await button(page, 'Add machine').click();
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await page.keyboard.type(name);
+  if (kg) await weight(page).fill(kg);
+  for (let i = 0; i < extraMax; i++) await button(page, 'Add one plate').click();
+  await button(page, 'Add').click();
+  await expect(machine(page, name)).toBeVisible();
+}
+
+const offlineReady = (page: Page) =>
+  page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+    }
+  });
+
+test('create, change, record history, undo and correct', async ({ page, site }) => {
+  await page.goto(site.url);
+  await expect(page.getByText('No machines yet')).toBeVisible();
+  await add(page, 'Biceps Curl', '25');
+  await machine(page, 'Biceps Curl').click();
+
+  await expect(page.getByRole('group', { name: 'Additional plates' }).locator('output')).toHaveText('0');
+  await expect(button(page, 'Remove one plate')).toBeDisabled();
+  await button(page, 'Add one plate').click();
+  await expect(button(page, 'Add one plate')).toBeDisabled();
+  await button(page, 'Edit').click();
+  await expect(weight(page)).toBeFocused();
+  await weight(page).fill('27,5');
+  await button(page, 'Save').click();
+  await expect(entries(page)).toHaveText(['27.5 kg + 1 plate', '25 kg']);
+
+  await weight(page).fill('72');
+  await button(page, 'Save').click();
+  await expect(entries(page)).toHaveCount(3);
+  await button(page, 'Undo').click();
+  await expect(entries(page)).toHaveText(['27.5 kg + 1 plate', '25 kg']);
+  await expect(weight(page)).toHaveValue('27.5');
+
+  await button(page, /^25 kg/).click();
+  const dialog = page.getByRole('dialog');
+  await weight(dialog).fill('22');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(entries(page)).toHaveText(['27.5 kg + 1 plate', '22 kg']);
+
+  await button(page, 'Machines').click();
+  await expect(rows(page)).toHaveText([/Biceps Curl.*27\.5 kg \+ 1 plate/]);
+});
+
+test('invalid weights are explained and not saved', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Press', '45');
+  await machine(page, 'Press').click();
+  await weight(page).pressSequentially('abc');
+  await weight(page).fill('');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a weight in kg.');
+  await weight(page).fill('1.2.3');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toContainText('Enter a number');
+  await button(page, 'Cancel').click();
+  await expect(weight(page)).toHaveValue('45');
+  await expect(entries(page)).toHaveCount(1);
+});
+
+test('maximum plates belong to one machine and respect plates in use', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Curl', '20');
+  await add(page, 'Press', '40', 1);
+  await machine(page, 'Press').click();
+  await button(page, 'Add one plate').click();
+  await button(page, 'Add one plate').click();
+  await button(page, 'Save').click();
+  await button(page, /Edit maximum/).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Remove one plate' })).toBeDisabled();
+  await expect(dialog).toContainText('2 plates in use');
+  await dialog.getByRole('button', { name: 'Add one plate' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(button(page, /Maximum 3/)).toBeVisible();
+  await expect(entries(page)).toHaveText(['40 kg + 2 plates', '40 kg']);
+  await button(page, 'Machines').click();
+  await machine(page, 'Curl').click();
+  await expect(button(page, /Maximum 1/)).toBeVisible();
+});
+
+test('leaving with an unsaved change asks first, including on a browser back', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Press', '45');
+  await machine(page, 'Press').click();
+  await weight(page).fill('50');
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toContainText('Press is set to 50 kg');
+  await button(page, 'Keep editing').click();
+  await expect(weight(page)).toHaveValue('50');
+  await button(page, 'Machines').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(rows(page)).toHaveText([/50 kg/]);
+  await machine(page, 'Press').click();
+  await weight(page).fill('60');
+  await button(page, 'Machines').click();
+  await button(page, 'Don’t save').click();
+  await expect(rows(page)).toHaveText([/50 kg/]);
+});
+
+test('rename, delete, and refresh on a machine', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Pres');
+  await machine(page, 'Pres').click();
+  await expect(page.getByText('Each weight you save')).toBeVisible();
+  await button(page, 'Rename').click();
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await page.getByLabel('Name', { exact: true }).fill('Chest Press');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Chest Press' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Chest Press' })).toBeVisible();
+  await button(page, 'Delete machine').click();
+  await button(page, 'Cancel').click();
+  await expect(page.getByRole('heading', { name: 'Chest Press' })).toBeVisible();
+  await button(page, 'Delete machine').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete machine' }).click();
+  await expect(page.getByText('No machines yet')).toBeVisible();
+});
+
+test('reorder by dragging and by keyboard', async ({ page, site }) => {
+  await page.goto(site.url);
+  for (const name of ['A', 'B', 'C']) await add(page, `Machine ${name}`);
+  await button(page, 'Reorder').click();
+  const from = await button(page, /Move Machine A/).boundingBox();
+  const to = await button(page, /Move Machine C/).boundingBox();
+  if (!from || !to) throw new Error('grips not visible');
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y + 30, { steps: 6 });
+  await page.mouse.up();
+  const names = page.locator('.machine__name');
+  await expect(names).toHaveText(['Machine B', 'Machine C', 'Machine A']);
+  await button(page, /Move Machine C/).press('ArrowUp');
+  await expect(names).toHaveText(['Machine C', 'Machine B', 'Machine A']);
+  await button(page, 'Done').click();
+  await page.reload();
+  await expect(names).toHaveText(['Machine C', 'Machine B', 'Machine A']);
+});
+
+test('works with the server gone: load, add, change, export and import', async ({ page, site, context }) => {
+  await page.goto(site.url);
+  await offlineReady(page);
+  await add(page, 'Press', '45');
+  site.stop();
+  await expect(page.request.get(site.url)).rejects.toThrow();
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto(site.url);
+  await expect(machine(reopened, 'Press')).toBeVisible();
+  await add(reopened, 'Curl', '20');
+  await machine(reopened, 'Press').click();
+  await weight(reopened).fill('50');
+  await button(reopened, 'Save').click();
+  await expect(entries(reopened)).toHaveText(['50 kg', '45 kg']);
+  await reopened.reload();
+  await expect(entries(reopened)).toHaveText(['50 kg', '45 kg']);
+
+  await button(reopened, 'Machines').click();
+  await button(reopened, 'Backup').click();
+  // Take the download path; the system share sheet can't be automated.
+  await reopened.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined }));
+  const downloading = reopened.waitForEvent('download');
+  await button(reopened, 'Export backup').click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^gym-log-backup-\d{4}-\d\d-\d\d\.json$/);
+  const file = readFileSync(await download.path());
+
+  await button(reopened, 'Machines').click();
+  await machine(reopened, 'Curl').click();
+  await button(reopened, 'Delete machine').click();
+  await reopened.getByRole('dialog').getByRole('button', { name: 'Delete machine' }).click();
+  await expect(rows(reopened)).toHaveCount(1);
+
+  await button(reopened, 'Backup').click();
+  const input = reopened.locator('input[type=file]');
+  await input.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
+  await expect(reopened.getByRole('status')).toContainText('isn’t a Gym Log backup. Your data hasn’t changed.');
+  await input.setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: file });
+  await expect(reopened.getByRole('dialog')).toContainText('2 machines and 3 history entries');
+  await button(reopened, 'Replace').click();
+  await expect(reopened.getByRole('status')).toHaveText('Restored 2 machines.');
+  await button(reopened, 'Machines').click();
+  await expect(rows(reopened)).toHaveText([/Press.*50 kg/, /Curl.*20 kg/]);
+});
+
+test('a new version is offered, applied, and keeps the data', async ({ page, site }) => {
+  await page.goto(site.url);
+  await offlineReady(page);
+  await add(page, 'Press', '45');
+  await expect(page.getByText('A new version is ready.')).toHaveCount(0);
+
+  const edit = (file: string, change: (text: string) => string) => {
+    const path = join(site.dir, file);
+    writeFileSync(path, change(readFileSync(path, 'utf8')));
+  };
+  edit('index.html', (html) => html.replace('<title>Gym Log</title>', '<title>Gym Log 2</title>'));
+  edit('sw.js', (js) => js.replace(/"[0-9a-f]{12}"|`[0-9a-f]{12}`/, '"new-version"'));
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+  await expect(page.getByText('A new version is ready.')).toBeVisible();
+  await button(page, 'Update').click();
+  await expect(page).toHaveTitle('Gym Log 2');
+  await expect(machine(page, 'Press')).toBeVisible();
+  expect(await page.evaluate(() => caches.keys())).toEqual(['gym-log:/some-repo/:new-version']);
+});
+
+test('is installable under the project path', async ({ page, site, context }) => {
+  await page.goto(site.url);
+  await offlineReady(page);
+  const cdp = await context.newCDPSession(page);
+  const { url, errors } = await cdp.send('Page.getAppManifest');
+  expect(url).toBe(`${site.url}manifest.webmanifest`);
+  expect(errors).toEqual([]);
+  // Private windows can never install, so that is the one error expected here.
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual([]);
+  const manifest = await (await page.request.get(url)).json();
+  expect(new URL(manifest.start_url, url).href).toBe(site.url);
+  expect(new URL(manifest.scope, url).href).toBe(site.url);
+  const icons = [...manifest.icons.map((i: { src: string }) => i.src), 'icons/apple-touch-icon.png'];
+  for (const src of icons) expect((await page.request.get(new URL(src, url).href)).status()).toBe(200);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(site.url);
+});
+
+test('explains when storage can’t be opened, and recovers', async ({ page, site }) => {
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = () => {
+      IDBFactory.prototype.open = open;
+      throw new DOMException('denied', 'SecurityError');
+    };
+  });
+  await page.goto(site.url);
+  await expect(page.getByRole('heading', { name: 'Gym Log can’t open its storage' })).toBeVisible();
+  await button(page, 'Try again').click();
+  await expect(page.getByText('No machines yet')).toBeVisible();
+});
+
+test('a failed save says so and keeps what was typed', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Press', '45');
+  await machine(page, 'Press').click();
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await weight(page).fill('50');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toContainText('out of storage space');
+  await button(page, 'OK').click();
+  await expect(weight(page)).toHaveValue('50');
+  await expect(entries(page)).toHaveText(['45 kg']);
+});
+
+for (const [width, height] of [[320, 568], [375, 667], [430, 932], [844, 390], [1280, 800]] as const) {
+  test(`fits ${width}×${height}`, async ({ page, site }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(site.url);
+    await add(page, 'Hammer Strength Iso-Lateral Wide Chest Press Machine', '888.25', 1);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    expect(await fits()).toBe(true);
+    await machine(page, 'Hammer').click();
+    await button(page, 'Add one plate').click();
+    await expect(button(page, 'Save')).toBeVisible();
+    expect(await fits()).toBe(true);
+    // "kg" stays beside the number, inside the screen.
+    const unit = await page.locator('.weight__unit').boundingBox();
+    const field = await page.locator('.weight__field').boundingBox();
+    if (!unit || !field) throw new Error('weight not visible');
+    expect(unit.x - (field.x + field.width)).toBeLessThan(16);
+    expect(unit.x + unit.width).toBeLessThanOrEqual(width);
+    // Nothing tappable is smaller than 44 px high.
+    const small = await page.locator('button:visible').evaluateAll((all) =>
+      all.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.textContent),
+    );
+    expect(small).toEqual([]);
+  });
+}

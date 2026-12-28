@@ -1,0 +1,9 @@
+node_modules
+dist
+test-results
+playwright-report
+*.local
+.DS_Store
+
+# Exported backups are personal data. Never commit them.
+gym-log-backup*.json

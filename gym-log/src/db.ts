@@ -1,0 +1,317 @@
+import {
+  historyOf,
+  isValidName,
+  isValidPlateCount,
+  isValidWeight,
+  newId,
+  type Configuration,
+  type GymData,
+  type HistoryRecord,
+  type Machine,
+} from './domain';
+
+const DB_NAME = 'gym-log';
+
+export type Migration = (db: IDBDatabase, tx: IDBTransaction) => void;
+
+/**
+ * migrations[n] upgrades the schema from version n to n + 1. Append only: never
+ * edit or remove an entry that has shipped. A migration that throws aborts the
+ * whole upgrade and leaves the existing data as it was.
+ */
+export const migrations: readonly Migration[] = [
+  (db) => {
+    db.createObjectStore('machines', { keyPath: 'id' });
+    db.createObjectStore('records', { keyPath: 'id' }).createIndex('machineId', 'machineId');
+  },
+];
+
+export function openDatabase(name = DB_NAME, steps = migrations): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, steps.length);
+    request.onupgradeneeded = (event) => {
+      const tx = request.transaction;
+      if (!tx) return;
+      for (const step of steps.slice(event.oldVersion)) step(request.result, tx);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Could not open the database.'));
+    request.onblocked = () => reject(new Error('Gym Log is open in another tab with an older version. Close it and try again.'));
+  });
+}
+
+let connection: Promise<IDBDatabase> | null = null;
+
+function connect(): Promise<IDBDatabase> {
+  if (!connection) {
+    const opening = openDatabase().then((db) => {
+      const forget = () => {
+        if (connection === opening) connection = null;
+      };
+      // Let a newer version of the app in another tab upgrade the schema.
+      db.onversionchange = () => {
+        db.close();
+        forget();
+      };
+      db.onclose = forget;
+      return db;
+    });
+    opening.catch(() => {
+      if (connection === opening) connection = null;
+    });
+    connection = opening;
+  }
+  return connection;
+}
+
+export async function closeDatabase(): Promise<void> {
+  const open = connection;
+  connection = null;
+  if (open) (await open).close();
+}
+
+async function begin(mode: IDBTransactionMode): Promise<IDBTransaction> {
+  const db = await connect();
+  try {
+    return db.transaction(['machines', 'records'], mode);
+  } catch (error) {
+    // iOS can drop the connection while the app is in the background. Reopen once.
+    if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error;
+    connection = null;
+    return (await connect()).transaction(['machines', 'records'], mode);
+  }
+}
+
+function result<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+interface Stores {
+  machines: IDBObjectStore;
+  records: IDBObjectStore;
+}
+
+/** Runs `work` in one transaction: every write in it lands, or none does. */
+async function transact<T>(mode: IDBTransactionMode, work: (stores: Stores) => Promise<T>): Promise<T> {
+  const tx = await begin(mode);
+  const finished = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('The change was not saved.'));
+  });
+  finished.catch(() => undefined); // Always observed below; avoids an unhandled rejection meanwhile.
+  try {
+    const value = await work({ machines: tx.objectStore('machines'), records: tx.objectStore('records') });
+    await finished;
+    return value;
+  } catch (error) {
+    try {
+      tx.abort();
+    } catch {
+      // Already finished or aborted.
+    }
+    throw error;
+  }
+}
+
+function getMachines(stores: Stores): Promise<Machine[]> {
+  return result(stores.machines.getAll() as IDBRequest<Machine[]>);
+}
+
+async function getMachine(stores: Stores, id: string): Promise<Machine> {
+  const machine = await result(stores.machines.get(id) as IDBRequest<Machine | undefined>);
+  if (!machine) throw new Error('This machine no longer exists.');
+  return machine;
+}
+
+async function getRecord(stores: Stores, id: string): Promise<HistoryRecord> {
+  const record = await result(stores.records.get(id) as IDBRequest<HistoryRecord | undefined>);
+  if (!record) throw new Error('This entry no longer exists.');
+  return record;
+}
+
+async function getHistory(stores: Stores, machineId: string): Promise<HistoryRecord[]> {
+  const records = await result(
+    stores.records.index('machineId').getAll(machineId) as IDBRequest<HistoryRecord[]>,
+  );
+  return historyOf(records, machineId);
+}
+
+function check(condition: boolean, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+/** The machine with its current values taken from its newest record. */
+function withCurrent(machine: Machine, latest: HistoryRecord | undefined): Machine {
+  if (!latest) return { ...machine, mainWeightKg: null, additionalPlateCount: 0, updatedAt: machine.createdAt };
+  return {
+    ...machine,
+    mainWeightKg: latest.mainWeightKg,
+    additionalPlateCount: latest.additionalPlateCount,
+    // Only matters when an undone entry reveals one made under a higher maximum.
+    maxAdditionalPlates: Math.max(machine.maxAdditionalPlates, latest.additionalPlateCount),
+    updatedAt: latest.timestamp,
+  };
+}
+
+export function loadAll(): Promise<GymData> {
+  return transact('readonly', async (stores) => {
+    const [machines, records] = await Promise.all([
+      getMachines(stores),
+      result(stores.records.getAll() as IDBRequest<HistoryRecord[]>),
+    ]);
+    machines.sort((a, b) => a.displayOrder - b.displayOrder || a.createdAt - b.createdAt);
+    return { machines, records };
+  });
+}
+
+export interface NewMachine {
+  name: string;
+  mainWeightKg: number | null;
+  maxAdditionalPlates: number;
+}
+
+export function createMachine(input: NewMachine, now = Date.now()): Promise<Machine> {
+  return transact('readwrite', async (stores) => {
+    const name = input.name.trim();
+    check(isValidName(name), 'Enter a name.');
+    check(input.mainWeightKg === null || isValidWeight(input.mainWeightKg), 'Enter a valid weight.');
+    check(isValidPlateCount(input.maxAdditionalPlates), 'Choose a valid maximum.');
+    const existing = await getMachines(stores);
+    const machine: Machine = {
+      id: newId(),
+      name,
+      mainWeightKg: input.mainWeightKg,
+      additionalPlateCount: 0,
+      maxAdditionalPlates: input.maxAdditionalPlates,
+      createdAt: now,
+      updatedAt: now,
+      displayOrder: existing.reduce((next, m) => Math.max(next, m.displayOrder + 1), 0),
+    };
+    stores.machines.add(machine);
+    if (input.mainWeightKg !== null) {
+      const record: HistoryRecord = {
+        id: newId(),
+        machineId: machine.id,
+        timestamp: now,
+        mainWeightKg: input.mainWeightKg,
+        additionalPlateCount: 0,
+      };
+      stores.records.add(record);
+    }
+    return machine;
+  });
+}
+
+export function renameMachine(id: string, newName: string): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    const name = newName.trim();
+    check(isValidName(name), 'Enter a name.');
+    stores.machines.put({ ...(await getMachine(stores, id)), name });
+  });
+}
+
+export function setMaxPlates(id: string, maxAdditionalPlates: number): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    check(isValidPlateCount(maxAdditionalPlates), 'Choose a valid maximum.');
+    const machine = await getMachine(stores, id);
+    check(
+      maxAdditionalPlates >= machine.additionalPlateCount,
+      'Lower the number of additional plates first.',
+    );
+    stores.machines.put({ ...machine, maxAdditionalPlates });
+  });
+}
+
+/** Records a change. Returns the new record, or null when nothing differs. */
+export function saveConfiguration(id: string, next: Configuration, now = Date.now()): Promise<HistoryRecord | null> {
+  return transact('readwrite', async (stores) => {
+    const machine = await getMachine(stores, id);
+    check(isValidWeight(next.mainWeightKg), 'Enter a valid weight.');
+    check(
+      isValidPlateCount(next.additionalPlateCount) && next.additionalPlateCount <= machine.maxAdditionalPlates,
+      `This machine takes at most ${machine.maxAdditionalPlates} additional plates.`,
+    );
+    if (next.mainWeightKg === machine.mainWeightKg && next.additionalPlateCount === machine.additionalPlateCount) {
+      return null;
+    }
+    const [latest] = await getHistory(stores, id);
+    const record: HistoryRecord = {
+      id: newId(),
+      machineId: id,
+      // Stays newest even if the device clock has been moved back.
+      timestamp: latest ? Math.max(now, latest.timestamp + 1) : now,
+      mainWeightKg: next.mainWeightKg,
+      additionalPlateCount: next.additionalPlateCount,
+    };
+    stores.records.add(record);
+    stores.machines.put(withCurrent(machine, record));
+    return record;
+  });
+}
+
+/** Fixes a mistake in place: same entry, same timestamp, no new record. */
+export function correctRecord(recordId: string, fixed: Configuration): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    check(isValidWeight(fixed.mainWeightKg), 'Enter a valid weight.');
+    const record = await getRecord(stores, recordId);
+    const machine = await getMachine(stores, record.machineId);
+    check(
+      isValidPlateCount(fixed.additionalPlateCount) &&
+        fixed.additionalPlateCount <= Math.max(machine.maxAdditionalPlates, record.additionalPlateCount),
+      `This machine takes at most ${machine.maxAdditionalPlates} additional plates.`,
+    );
+    const corrected: HistoryRecord = {
+      ...record,
+      mainWeightKg: fixed.mainWeightKg,
+      additionalPlateCount: fixed.additionalPlateCount,
+    };
+    const [latest] = await getHistory(stores, machine.id);
+    stores.records.put(corrected);
+    if (latest?.id === recordId) stores.machines.put(withCurrent(machine, corrected));
+  });
+}
+
+/** Removes an entry. If it was the newest, the one before it becomes current again. */
+export function deleteRecord(recordId: string): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    const record = await getRecord(stores, recordId);
+    const machine = await getMachine(stores, record.machineId);
+    const [latest, previous] = await getHistory(stores, machine.id);
+    stores.records.delete(recordId);
+    if (latest?.id === recordId) stores.machines.put(withCurrent(machine, previous));
+  });
+}
+
+export function deleteMachine(id: string): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    for (const record of await getHistory(stores, id)) stores.records.delete(record.id);
+    stores.machines.delete(id);
+  });
+}
+
+export function reorderMachines(ids: readonly string[]): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    const machines = await getMachines(stores);
+    const position = new Map(ids.map((id, index) => [id, index]));
+    machines
+      // Anything not listed (added in another tab, say) keeps its order at the end.
+      .sort(
+        (a, b) =>
+          (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity) || a.displayOrder - b.displayOrder,
+      )
+      .forEach((machine, displayOrder) => stores.machines.put({ ...machine, displayOrder }));
+  });
+}
+
+/** Replaces everything with a validated backup, or changes nothing at all. */
+export function replaceAll(data: GymData): Promise<void> {
+  return transact('readwrite', async (stores) => {
+    stores.records.clear();
+    stores.machines.clear();
+    for (const machine of data.machines) stores.machines.add(machine);
+    for (const record of data.records) stores.records.add(record);
+  });
+}
