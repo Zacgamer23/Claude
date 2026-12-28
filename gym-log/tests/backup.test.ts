@@ -4,8 +4,8 @@ import type { GymData } from '../src/domain';
 
 const sample = (): GymData => ({
   machines: [
-    { id: 'a', name: 'Chest Press', mainWeightKg: 52.5, additionalPlateCount: 0, maxAdditionalPlates: 2, createdAt: 1, updatedAt: 9, displayOrder: 0 },
-    { id: 'b', name: '<b>Curl</b>', mainWeightKg: null, additionalPlateCount: 0, maxAdditionalPlates: 1, createdAt: 2, updatedAt: 2, displayOrder: 1 },
+    { id: 'a', name: 'Chest Press', mainWeightKg: 52.5, additionalPlateCount: 0, createdAt: 1, updatedAt: 9, displayOrder: 0 },
+    { id: 'b', name: '<b>Curl</b>', mainWeightKg: null, additionalPlateCount: 0, createdAt: 2, updatedAt: 2, displayOrder: 1 },
   ],
   records: [
     { id: 'r1', machineId: 'a', timestamp: 5, mainWeightKg: 45, additionalPlateCount: 2 },
@@ -26,6 +26,11 @@ describe('backups', () => {
     expect(parseBackup(serializeBackup(sample(), 100))).toEqual({ exportedAt: 100, data: sample() });
   });
 
+  it('still reads backups from the first versions, which had a maximum', () => {
+    const old = altered((f) => f.machines.forEach((m: Record<string, unknown>) => (m.maxAdditionalPlates = 1)));
+    expect(parseBackup(old).data).toEqual(sample());
+  });
+
   it('drops unknown properties', () => {
     expect(parseBackup(altered((f) => (f.machines[0].extra = 1))).data).toEqual(sample());
   });
@@ -40,7 +45,7 @@ describe('backups', () => {
     ['a weight stored as text', altered((f) => (f.machines[0].mainWeightKg = '52.5'))],
     ['a negative weight', altered((f) => (f.records[0].mainWeightKg = -1))],
     ['a fractional plate count', altered((f) => (f.records[0].additionalPlateCount = 1.5))],
-    ['a count above the maximum', altered((f) => (f.machines[1].additionalPlateCount = 5))],
+    ['an absurd plate count', altered((f) => (f.records[0].additionalPlateCount = 500))],
     ['an empty name', altered((f) => (f.machines[0].name = ''))],
     ['a bad timestamp', altered((f) => (f.records[0].timestamp = 'yesterday'))],
     ['duplicate ids', altered((f) => (f.machines[1].id = 'a'))],
