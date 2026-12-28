@@ -1,3 +1,6 @@
+import { isFromTapSurface, TapSurface } from '../components/TapSurface';
+import { play } from '../haptics';
+import { Button } from '../components/Button';
 import { useState } from 'react';
 import type { Run } from '../App';
 import { PlusIcon, ReorderIcon, SettingsIcon } from '../components/Icons';
@@ -32,18 +35,13 @@ export function Home({ data, run, go, applyUpdate }: Props) {
         {!organizing && (
           <div className="home-header__tools">
             {machines.length > 0 && (
-              <button type="button" className="icon-button" aria-label="Organize" onClick={() => setOrganizing(true)}>
+              <Button className="icon-button" aria-label="Organize" onClick={() => setOrganizing(true)}>
                 <ReorderIcon />
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Settings"
-              onClick={() => go({ name: 'settings' })}
-            >
+            <Button className="icon-button" aria-label="Settings" onClick={() => go({ name: 'settings' })}>
               <SettingsIcon />
-            </button>
+            </Button>
           </div>
         )}
       </header>
@@ -51,9 +49,9 @@ export function Home({ data, run, go, applyUpdate }: Props) {
       {applyUpdate && (
         <div className="update">
           A new version is ready.
-          <button type="button" className="button button--quiet" onClick={applyUpdate}>
+          <Button className="button button--quiet" onClick={applyUpdate}>
             Update
-          </button>
+          </Button>
         </div>
       )}
 
@@ -80,14 +78,13 @@ export function Home({ data, run, go, applyUpdate }: Props) {
                     {group.name ?? 'No day'}
                   </h2>
                   {group.name !== null && (
-                    <button
-                      type="button"
+                    <Button
                       className="icon-button"
                       aria-label={`Add machine to ${group.name}`}
                       onClick={() => go({ name: 'new', ...(group.name && { day: group.name }) })}
                     >
                       <PlusIcon />
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -103,11 +100,14 @@ export function Home({ data, run, go, applyUpdate }: Props) {
                         href={hrefFor(route)}
                         aria-label={label(machine)}
                         onClick={(event) => {
-                          event.preventDefault();
+                          play('tap');
+                          // The switch's click never follows the link, and has to keep its own effect.
+                          if (!isFromTapSurface(event.target)) event.preventDefault();
                           go(route);
                         }}
                       >
                         <MachineSummary machine={machine} />
+                        <TapSurface />
                       </a>
                     </li>
                   );
@@ -120,10 +120,10 @@ export function Home({ data, run, go, applyUpdate }: Props) {
 
       {!organizing && (
         <footer className="toolbar">
-          <button type="button" className="button" onClick={() => go({ name: 'new' })}>
+          <Button className="button" onClick={() => go({ name: 'new' })}>
             <PlusIcon />
             Add machine
-          </button>
+          </Button>
         </footer>
       )}
     </>

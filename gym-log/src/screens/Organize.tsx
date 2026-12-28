@@ -1,3 +1,5 @@
+import { play } from '../haptics';
+import { Button } from '../components/Button';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Run } from '../App';
 import { Dialog } from '../components/Dialog';
@@ -34,8 +36,16 @@ export function Organize({ machines, run, onDone }: { machines: Machine[]; run: 
   const listRef = useRef<HTMLUListElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const frame = useRef(0);
+  const slot = drag?.to;
+  const lastSlot = useRef(slot);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  // One tick each time the held machine passes another row.
+  useEffect(() => {
+    if (slot !== undefined && lastSlot.current !== undefined && slot !== lastSlot.current) play('slot');
+    lastSlot.current = slot;
+  }, [slot]);
 
   const byId = new Map(machines.map((m) => [m.id, m]));
   const rows = toRows(groups);
@@ -77,6 +87,7 @@ export function Organize({ machines, run, onDone }: { machines: Machine[]; run: 
   const start = (event: PointerEvent<HTMLButtonElement>, id: string, from: number) => {
     if (gesture.current || event.button !== 0 || !listRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    play('lift');
     const measured = Array.from(listRef.current.children, (el) => {
       const rect = el.getBoundingClientRect();
       return { top: rect.top + window.scrollY, height: rect.height };
@@ -91,6 +102,7 @@ export function Organize({ machines, run, onDone }: { machines: Machine[]; run: 
     gesture.current = null;
     cancelAnimationFrame(frame.current);
     setDrag(null);
+    if (save) play('drop');
     if (save && drag && drag.from !== drag.to) void apply(moveRow(groups, drag.from, drag.to));
   };
 
@@ -130,32 +142,25 @@ export function Organize({ machines, run, onDone }: { machines: Machine[]; run: 
                 </h2>
                 {row.name !== null && (
                   <span className="day__tools">
-                    <button
-                      type="button"
+                    <Button
                       className="icon-button"
                       aria-label={`Move ${row.name} up`}
                       disabled={position <= 1}
                       onClick={() => void apply(moveDay(groups, position, -1))}
                     >
                       <UpIcon />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
                       className="icon-button"
                       aria-label={`Move ${row.name} down`}
                       disabled={position >= groups.length - 1}
                       onClick={() => void apply(moveDay(groups, position, 1))}
                     >
                       <DownIcon />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={`Edit ${row.name}`}
-                      onClick={() => setNaming(position)}
-                    >
+                    </Button>
+                    <Button className="icon-button" aria-label={`Edit ${row.name}`} onClick={() => setNaming(position)}>
                       <PencilIcon />
-                    </button>
+                    </Button>
                   </span>
                 )}
               </li>
@@ -197,13 +202,13 @@ export function Organize({ machines, run, onDone }: { machines: Machine[]; run: 
       </p>
 
       <footer className="toolbar toolbar--pair">
-        <button type="button" className="button button--quiet" onClick={() => setNaming('new')}>
+        <Button className="button button--quiet" onClick={() => setNaming('new')}>
           <PlusIcon />
           New day
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button className="button" onClick={onDone}>
           Done
-        </button>
+        </Button>
       </footer>
 
       {naming !== null && (
@@ -263,19 +268,19 @@ function DayDialog({ name: initial, onClose, onSave, onRemove }: DayDialogProps)
           onChange={(event) => setName(event.target.value)}
         />
         <div className="dialog__actions">
-          <button type="button" className="button button--quiet" onClick={onClose}>
+          <Button className="button button--quiet" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="button" disabled={name.trim() === ''}>
+          </Button>
+          <Button type="submit" className="button" disabled={name.trim() === ''}>
             {initial === null ? 'Create' : 'Save'}
-          </button>
+          </Button>
         </div>
       </form>
       {initial !== null && (
         <>
-          <button type="button" className="button button--quiet text-danger dialog__delete" onClick={onRemove}>
+          <Button className="button button--quiet text-danger dialog__delete" onClick={onRemove}>
             Remove day
-          </button>
+          </Button>
           <p className="muted dialog__note">Its machines stay in the list.</p>
         </>
       )}

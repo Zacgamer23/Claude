@@ -1,21 +1,20 @@
+import { Button } from './Button';
 import { MAX_PLATES } from '../domain';
 import { MinusIcon, PlusIcon } from './Icons';
 
 export function PlateCounter({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return (
     <div className="counter" role="group" aria-label="Additional plates">
-      <button type="button" aria-label="Remove one plate" disabled={value <= 0} onClick={() => onChange(value - 1)}>
+      <Button aria-label="Remove one plate" feel="less" disabled={value <= 0} onClick={() => onChange(value - 1)}>
         <MinusIcon />
-      </button>
-      <output aria-live="polite">{value}</output>
-      <button
-        type="button"
-        aria-label="Add one plate"
-        disabled={value >= MAX_PLATES}
-        onClick={() => onChange(value + 1)}
-      >
+      </Button>
+      <output aria-live="polite">
+        {/* A new key restarts the bump each time the number changes. */}
+        <span key={value}>{value}</span>
+      </output>
+      <Button aria-label="Add one plate" feel="more" disabled={value >= MAX_PLATES} onClick={() => onChange(value + 1)}>
         <PlusIcon />
-      </button>
+      </Button>
     </div>
   );
 }

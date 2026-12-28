@@ -217,6 +217,49 @@ input:focus-visible {
   clip-path: inset(50%);
 }
 
+/* Haptics: see src/haptics.ts. Hidden with visibility, because display: none stops the tick. */
+.tap-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tap-surface input,
+.spare-switch input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+}
+
+.spare-switch {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* The control gives way under the finger and springs back as the tick lands. */
+button,
+.machine {
+  position: relative;
+}
+
+button {
+  --spring: transform 0.32s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+
+button:active:not(:disabled, .grip, .entry) {
+  transform: scale(0.95);
+  transition-duration: 0.06s;
+}
+
 /* Buttons */
 .button {
   display: flex;
@@ -229,7 +272,7 @@ input:focus-visible {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, var(--spring, transform 0s);
 }
 
 .button:active {
@@ -273,7 +316,7 @@ input:focus-visible {
   height: var(--target);
   margin-right: -10px; /* Aligns the glyph, not the target, with the margin. */
   border-radius: var(--radius-control);
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, var(--spring, transform 0s);
 }
 
 .icon-button--start {
@@ -503,7 +546,7 @@ a.machine:active {
   border-radius: var(--radius-control);
   background: var(--control);
   text-align: left;
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, var(--spring, transform 0s);
 }
 
 .option svg {
@@ -687,7 +730,7 @@ a.machine:active {
   height: var(--control-height);
   border-radius: var(--radius-control);
   background: var(--control);
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, var(--spring, transform 0s);
 }
 
 .counter button:active {
@@ -706,6 +749,17 @@ a.machine:active {
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.1;
+}
+
+.counter output span {
+  display: inline-block;
+  animation: bump 0.32s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+
+@keyframes bump {
+  from {
+    transform: scale(1.22);
+  }
 }
 
 /* Machine */

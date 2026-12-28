@@ -1,3 +1,4 @@
+import { Button } from './Button';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 interface DialogProps {
@@ -68,17 +69,17 @@ export function Confirm({
     <Dialog title={title} placement="center" onClose={onClose}>
       <p>{children}</p>
       <div className="dialog__stack">
-        <button type="button" className={destructive ? 'button button--danger' : 'button'} onClick={onConfirm}>
+        <Button className={destructive ? 'button button--danger' : 'button'} onClick={onConfirm}>
           {action}
-        </button>
+        </Button>
         {secondary && (
-          <button type="button" className="button button--quiet text-danger" onClick={secondary.onSelect}>
+          <Button className="button button--quiet text-danger" onClick={secondary.onSelect}>
             {secondary.label}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button button--quiet" data-autofocus onClick={onClose}>
+        <Button className="button button--quiet" data-autofocus onClick={onClose}>
           {cancel}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

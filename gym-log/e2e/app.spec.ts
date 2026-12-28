@@ -43,7 +43,7 @@ const entries = (page: Page) => page.locator('.entry__value');
 async function add(page: Page, name: string, kg = '') {
   await button(page, 'Add machine').click();
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
-  await expect(page.locator('input')).toHaveCount(1);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
   await page.keyboard.type(name);
   await button(page, 'Add').click();
   await expect(machine(page, name)).toBeVisible();
@@ -240,6 +240,83 @@ test('divide the list into days', async ({ page, site }) => {
   await button(page, 'Done').click();
   await expect(day('No day')).toHaveText([/Prensa/, /Aperturas/]);
   await expect(day('Pecho, hombro y tríceps')).toHaveText([/Press banca/]);
+});
+
+test('every tap ticks once, before the control reacts, and the control reacts once', async ({ page, site }) => {
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    Object.assign(window, { log });
+    navigator.vibrate = (pattern) => {
+      log.push(`vibrate ${[pattern].flat().join(' ')}`);
+      return true;
+    };
+    // What makes an iPhone tick: a trusted click reaching a switch that is still on the page.
+    addEventListener(
+      'click',
+      ({ target, isTrusted }) => {
+        if (target instanceof HTMLInputElement && target.hasAttribute('switch')) {
+          log.push(isTrusted && target.isConnected ? 'tick' : 'silent');
+        }
+      },
+      true,
+    );
+    addEventListener('submit', () => log.push('submit'), true);
+  });
+  const log = () => page.evaluate(() => (window as unknown as { log: string[] }).log.splice(0));
+  await page.goto(site.url);
+
+  await button(page, 'Add machine').tap();
+  expect(await log()).toEqual(['tick', 'vibrate 10']);
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await page.keyboard.type('Press');
+  await button(page, 'Add').tap();
+  await expect(rows(page)).toHaveCount(1);
+  expect(await log()).toEqual(['tick', 'vibrate 10', 'submit', 'vibrate 12 60 24']);
+
+  await machine(page, 'Press').tap();
+  await expect(page.getByRole('heading', { name: 'Press' })).toBeVisible();
+  expect(await log()).toEqual(['tick', 'vibrate 10']);
+  expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(5);
+
+  await button(page, 'Add one plate').tap();
+  await button(page, 'Add one plate').tap();
+  await button(page, 'Remove one plate').tap();
+  expect(await log()).toEqual(['tick', 'vibrate 16', 'tick', 'vibrate 16', 'tick', 'vibrate 9']);
+  await expect(page.getByRole('group', { name: 'Additional plates' }).locator('output')).toHaveText('1');
+
+  await button(page, 'Edit main weight').tap();
+  await expect(weight(page)).toBeFocused();
+  await page.keyboard.type('40');
+  await log();
+  await button(page, 'Save').tap();
+  await expect(entries(page)).toHaveText(['40 kg + 1 plate']);
+  expect(await log()).toEqual(['tick', 'vibrate 10', 'submit', 'vibrate 12 60 24']);
+
+  // Keyboards still submit, without a tick.
+  await weight(page).fill('45');
+  await weight(page).press('Enter');
+  await expect(entries(page)).toHaveCount(2);
+  expect((await log()).filter((entry) => entry === 'submit')).toHaveLength(1);
+});
+
+test('scrolling from a machine works and neither ticks nor opens it', async ({ page, site, context }) => {
+  await page.goto(site.url);
+  for (let i = 1; i <= 9; i++) await add(page, `Machine ${i}`);
+  await page.evaluate(() => {
+    document.documentElement.dataset.ticks = '0';
+    addEventListener('change', () => (document.documentElement.dataset.ticks = '1'), true);
+    scrollTo(0, 0);
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 450 }] });
+  for (let y = 440; y >= 200; y -= 20) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  await expect(page.locator('html')).toHaveAttribute('data-ticks', '0');
+  await expect(rows(page)).toHaveCount(9);
 });
 
 test('works with the server gone: load, add, change, export and import', async ({ page, site, context }) => {

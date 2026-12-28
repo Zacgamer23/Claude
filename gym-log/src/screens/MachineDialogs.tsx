@@ -1,3 +1,5 @@
+import { play } from '../haptics';
+import { Button } from '../components/Button';
 import { useState } from 'react';
 import type { Run } from '../App';
 import { DayPicker } from '../components/DayPicker';
@@ -10,12 +12,12 @@ import { MAX_NAME_LENGTH, formatFull, parseWeight, type HistoryRecord, type Mach
 function Actions({ onClose, disabled = false }: { onClose: () => void; disabled?: boolean }) {
   return (
     <div className="dialog__actions">
-      <button type="button" className="button button--quiet" onClick={onClose}>
+      <Button className="button button--quiet" onClick={onClose}>
         Cancel
-      </button>
-      <button type="submit" className="button" disabled={disabled}>
+      </Button>
+      <Button type="submit" className="button" disabled={disabled}>
         Save
-      </button>
+      </Button>
     </div>
   );
 }
@@ -41,7 +43,9 @@ export function EditMachineDialog({
           event.preventDefault();
           if (name.trim() === '') return;
           void run(() => editMachine(machine.id, name, day)).then((done) => {
-            if (done) onClose();
+            if (!done) return;
+            play('success');
+            onClose();
           });
         }}
       >
@@ -90,7 +94,9 @@ export function CorrectEntryDialog({ record, run, onClose, onDelete }: CorrectPr
           }
           void run(() => correctRecord(record.id, { mainWeightKg: parsed.value, additionalPlateCount: plates })).then(
             (done) => {
-              if (done) onClose();
+              if (!done) return;
+              play('success');
+              onClose();
             },
           );
         }}
@@ -120,9 +126,9 @@ export function CorrectEntryDialog({ record, run, onClose, onDelete }: CorrectPr
         <p className="muted">This fixes the entry itself. Its date stays the same.</p>
         <Actions onClose={onClose} />
       </form>
-      <button type="button" className="button button--quiet text-danger dialog__delete" onClick={onDelete}>
+      <Button className="button button--quiet text-danger dialog__delete" onClick={onDelete}>
         Delete entry
-      </button>
+      </Button>
     </Dialog>
   );
 }

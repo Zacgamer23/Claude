@@ -1,3 +1,5 @@
+import { play } from '../haptics';
+import { Button } from '../components/Button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Run } from '../App';
 import { CloseIcon } from '../components/Icons';
@@ -27,6 +29,7 @@ export function NewMachineScreen({ days, initialDay, run, onClose }: Props) {
     const saved = await run(() => createMachine(name, day));
     setSaving(false);
     if (saved) {
+      play('success');
       requestPersistentStorage();
       onClose();
     }
@@ -42,9 +45,9 @@ export function NewMachineScreen({ days, initialDay, run, onClose }: Props) {
     >
       <nav className="navbar navbar--modal">
         <h1>New machine</h1>
-        <button type="button" className="icon-button" aria-label="Cancel" onClick={onClose}>
+        <Button className="icon-button" aria-label="Cancel" onClick={onClose}>
           <CloseIcon />
-        </button>
+        </Button>
       </nav>
       <input
         ref={nameRef}
@@ -60,9 +63,9 @@ export function NewMachineScreen({ days, initialDay, run, onClose }: Props) {
         onChange={(event) => setName(event.target.value)}
       />
       <DayPicker days={days} value={day} onChange={setDay} />
-      <button type="submit" className="button button--wide" disabled={name.trim() === '' || saving}>
+      <Button type="submit" className="button button--wide" disabled={name.trim() === '' || saving}>
         Add
-      </button>
+      </Button>
     </form>
   );
 }
