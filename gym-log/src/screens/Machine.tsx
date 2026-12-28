@@ -1,25 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Run } from '../App';
 import { Confirm } from '../components/Dialog';
-import { PencilIcon } from '../components/Icons';
-import { NavBar } from '../components/NavBar';
-import { Stepper } from '../components/Stepper';
+import { BackIcon, PencilIcon } from '../components/Icons';
+import { PlateCounter } from '../components/PlateCounter';
 import { WeightInput } from '../components/WeightInput';
 import { deleteMachine, deleteRecord, saveConfiguration } from '../db';
-import {
-  formatConfiguration,
-  formatWhen,
-  historyOf,
-  parseWeight,
-  type HistoryRecord,
-  type Machine,
-} from '../domain';
+import { formatConfiguration, formatWhen, historyOf, parseWeight, type HistoryRecord, type Machine } from '../domain';
 import type { Router } from '../router';
 import { CorrectEntryDialog, MaxPlatesDialog, RenameDialog } from './MachineDialogs';
 
 type OpenDialog =
-  | { name: 'rename' | 'max' | 'delete' | 'leave' }
-  | { name: 'correct' | 'delete-entry'; record: HistoryRecord };
+  { name: 'rename' | 'max' | 'delete' | 'leave' } | { name: 'correct' | 'delete-entry'; record: HistoryRecord };
 
 interface Draft {
   weight: string;
@@ -106,12 +97,17 @@ export function MachineScreen({ machine, records, run, router }: Props) {
 
   return (
     <>
-      <NavBar onBack={back}>
-        <button type="button" className="text-button" onClick={() => setDialog({ name: 'rename' })}>
-          Rename
+      <nav className="navbar">
+        <button type="button" className="icon-button icon-button--start" aria-label="Machines" onClick={back}>
+          <BackIcon />
         </button>
-      </NavBar>
-      <h1 className="title">{machine.name}</h1>
+      </nav>
+      <div className="title-row">
+        <h1 className="title">{machine.name}</h1>
+        <button type="button" className="icon-button" aria-label="Rename" onClick={() => setDialog({ name: 'rename' })}>
+          <PencilIcon />
+        </button>
+      </div>
 
       <form
         noValidate
@@ -120,11 +116,16 @@ export function MachineScreen({ machine, records, run, router }: Props) {
           void save();
         }}
       >
-        <section className="current-weight" aria-label="Main weight">
+        <section aria-label="Main weight">
           <div className="section-label">
             Main weight
-            <button type="button" className="text-button" onClick={() => weightRef.current?.focus()}>
-              Edit
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Edit main weight"
+              onClick={() => weightRef.current?.focus()}
+            >
+              <PencilIcon />
             </button>
           </div>
           <WeightInput
@@ -136,65 +137,65 @@ export function MachineScreen({ machine, records, run, router }: Props) {
             describedBy={error ? 'weight-error' : undefined}
             onChange={(value) => edit({ weight: value })}
           />
+          {error && (
+            <p id="weight-error" className="error" role="alert">
+              {error}
+            </p>
+          )}
         </section>
 
-        <div className="field field--plates">
-          <div className="field__label">
+        <section className="plates" aria-label="Plates">
+          <div className="section-label">
             Additional plates
             <button
               type="button"
-              className="text-button max-button"
+              className="max-button"
               aria-label={`Maximum ${machine.maxAdditionalPlates}. Edit maximum additional plates`}
               onClick={() => setDialog({ name: 'max' })}
             >
-              Maximum {machine.maxAdditionalPlates}
+              Max {machine.maxAdditionalPlates}
               <PencilIcon />
             </button>
           </div>
-          <Stepper
+          <PlateCounter
             label="Additional plates"
             value={plates}
             max={machine.maxAdditionalPlates}
             onChange={(value) => edit({ plates: value })}
+            slots
           />
-        </div>
+        </section>
 
-        {/* One fixed-height row, so nothing below moves when a change begins. */}
-        <div className="status">
-          {changed ? (
-            <>
-              <button type="button" className="button button--quiet" onClick={discard}>
-                Cancel
-              </button>
-              <button type="submit" className="button" disabled={saving}>
-                Save
-              </button>
-            </>
-          ) : justSaved ? (
-            <p role="status">
-              Saved
-              <button
-                type="button"
-                className="text-button"
-                onClick={() => {
-                  setJustSaved(null);
-                  void run(() => deleteRecord(justSaved));
-                }}
-              >
-                Undo
-              </button>
-            </p>
-          ) : null}
-        </div>
-        {error && (
-          <p id="weight-error" className="error" role="alert">
-            {error}
-          </p>
-        )}
+        {changed ? (
+          <div className="save-row">
+            <button type="button" className="button button--quiet" onClick={discard}>
+              Cancel
+            </button>
+            <button type="submit" className="button" disabled={saving}>
+              Save
+            </button>
+          </div>
+        ) : justSaved ? (
+          <div className="save-row save-row--done">
+            <p role="status">Saved</p>
+            <button
+              type="button"
+              className="button button--quiet"
+              onClick={() => {
+                setJustSaved(null);
+                void run(() => deleteRecord(justSaved));
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        ) : null}
       </form>
 
       <section className="history" aria-labelledby="history-title">
-        <h2 id="history-title">History</h2>
+        <h2 id="history-title" className="section-title">
+          History
+        </h2>
         {history.length === 0 ? (
           <p className="muted">Each weight you save will be listed here.</p>
         ) : (
@@ -218,13 +219,22 @@ export function MachineScreen({ machine, records, run, router }: Props) {
         )}
       </section>
 
-      <button type="button" className="text-button text-danger delete" onClick={() => setDialog({ name: 'delete' })}>
+      <button
+        type="button"
+        className="button button--quiet text-danger delete"
+        onClick={() => setDialog({ name: 'delete' })}
+      >
         Delete machine
       </button>
 
       {dialog?.name === 'rename' && <RenameDialog machine={machine} run={run} onClose={close} />}
       {dialog?.name === 'max' && (
-        <MaxPlatesDialog machine={machine} inUse={Math.max(plates, machine.additionalPlateCount)} run={run} onClose={close} />
+        <MaxPlatesDialog
+          machine={machine}
+          inUse={Math.max(plates, machine.additionalPlateCount)}
+          run={run}
+          onClose={close}
+        />
       )}
       {dialog?.name === 'correct' && (
         <CorrectEntryDialog

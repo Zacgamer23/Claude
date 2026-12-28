@@ -87,8 +87,8 @@ Do this before entering your machines. The installed app and Safari keep separat
 
 Uninstalling the app or clearing browser data can erase everything, and there is no other copy.
 
-- **Back up:** tap **Backup → Export backup**, then **Save to Files** (iCloud Drive is a good place).
-- **Restore:** tap **Backup → Import backup** and choose the file. Gym Log checks it, tells you
+- **Back up:** tap **Settings → Export backup**, then **Save to Files** (iCloud Drive is a good place).
+- **Restore:** tap **Settings → Import backup** and choose the file. Gym Log checks it, tells you
   what it contains, and asks before replacing what is on the device. Importing replaces; it doesn't merge.
 
 Keep backups out of this repository. `gym-log-backup*.json` is ignored by Git as a safeguard.

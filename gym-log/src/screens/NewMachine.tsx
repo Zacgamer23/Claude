@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Run } from '../App';
-import { Stepper } from '../components/Stepper';
+import { CloseIcon } from '../components/Icons';
+import { PlateCounter } from '../components/PlateCounter';
 import { WeightInput } from '../components/WeightInput';
 import { createMachine } from '../db';
 import { MAX_NAME_LENGTH, MAX_PLATES, parseWeight } from '../domain';
@@ -44,21 +45,18 @@ export function NewMachineScreen({ run, onClose }: { run: Run; onClose: () => vo
         void save();
       }}
     >
-      <nav className="navbar">
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
-        <button type="submit" className="text-button text-button--strong" disabled={name.trim() === '' || saving}>
-          Add
+      <nav className="navbar navbar--modal">
+        <h1>New machine</h1>
+        <button type="button" className="icon-button" aria-label="Cancel" onClick={onClose}>
+          <CloseIcon />
         </button>
       </nav>
-      <h1 className="title">New machine</h1>
       <input
         ref={nameRef}
         className="name-input"
         type="text"
         aria-label="Name"
-        placeholder="Name"
+        placeholder="Machine name"
         autoComplete="off"
         autoCapitalize="words"
         enterKeyHint="done"
@@ -91,10 +89,13 @@ export function NewMachineScreen({ run, onClose }: { run: Run; onClose: () => vo
       <div className="field">
         <div className="field__label">
           Maximum plates
-          <small>Additional plates it can take</small>
+          <small>You can change this later</small>
         </div>
-        <Stepper label="Maximum additional plates" value={maxPlates} max={MAX_PLATES} onChange={setMaxPlates} />
+        <PlateCounter label="Maximum additional plates" value={maxPlates} max={MAX_PLATES} onChange={setMaxPlates} />
       </div>
+      <button type="submit" className="button button--wide" disabled={name.trim() === '' || saving}>
+        Add
+      </button>
     </form>
   );
 }

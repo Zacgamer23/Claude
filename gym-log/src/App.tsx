@@ -7,7 +7,7 @@ import { useRouter } from './router';
 import { Home } from './screens/Home';
 import { MachineScreen } from './screens/Machine';
 import { NewMachineScreen } from './screens/NewMachine';
-import { BackupScreen } from './screens/Backup';
+import { SettingsScreen } from './screens/Settings';
 
 /** Runs a change, then refreshes what is on screen. Resolves to false if it failed. */
 export type Run = (change: () => Promise<unknown>) => Promise<boolean>;
@@ -81,8 +81,8 @@ export function App() {
   let screen;
   if (route.name === 'new') {
     screen = <NewMachineScreen run={run} onClose={router.back} />;
-  } else if (route.name === 'backup') {
-    screen = <BackupScreen data={data} run={run} onBack={router.back} />;
+  } else if (route.name === 'settings') {
+    screen = <SettingsScreen data={data} run={run} onBack={router.back} />;
   } else if (machine) {
     screen = <MachineScreen machine={machine} records={data.records} run={run} router={router} />;
   } else {

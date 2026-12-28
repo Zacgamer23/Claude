@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-export type Route = { name: 'home' } | { name: 'new' } | { name: 'backup' } | { name: 'machine'; id: string };
+export type Route = { name: 'home' } | { name: 'new' } | { name: 'settings' } | { name: 'machine'; id: string };
 type Motion = 'forward' | 'back' | 'none';
 
 /** Hash routes never reach the server, so refreshing works on GitHub Pages. */
@@ -20,7 +20,7 @@ export function parseHash(hash: string): Route {
   const machine = /^#\/machine\/([\w-]+)$/.exec(hash);
   if (machine?.[1]) return { name: 'machine', id: machine[1] };
   if (hash === '#/new') return { name: 'new' };
-  if (hash === '#/backup') return { name: 'backup' };
+  if (hash === '#/settings') return { name: 'settings' };
   return { name: 'home' };
 }
 

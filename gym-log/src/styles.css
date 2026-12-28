@@ -1,58 +1,59 @@
 /*
  * Design system
  *
- * Type      13 caption · 15 secondary · 17 body · 22 row numerals · 30 title · 76 current weight
- *           One family (the system face), three weights: 400, 600, 700. Numerals are tabular.
- * Colour    Neutral ink on a plain ground. Green marks what can be tapped and what is
- *           current; red only destroys or warns. Nothing else is coloured.
- * Space     4 · 8 · 12 · 16 · 24 · 40, with a 20 px page margin.
- * Shape     Controls 10 px, dialogs 14 px. Content is never boxed; hairlines divide it.
- * Targets   At least 44 px in both directions.
+ * Idea      The weight is the interface. Numbers are the largest thing on every screen and
+ *           always read as one phrase: "27 kg + 1 plate".
+ * Colour    Black on white, or the reverse. One signal yellow, the colour of the pin in a
+ *           weight stack: it fills the main action, the plates in use and the current entry.
+ *           It is never used for text. Red only destroys or warns.
+ * Type      13 caption, 15 secondary, 17 body, 32 numbers and titles, 112 current weight.
+ *           The system face in 400, 600 and 700. Numerals are tabular.
+ * Space     4, 8, 12, 16, 24, 40, with a 20 px page margin.
+ * Shape     Controls 12 px, dialogs 20 px. Content is never boxed; hairlines divide it.
+ * Targets   Icons 44 px. Anything pressed mid-workout is 52 px or more.
  */
 :root {
   color-scheme: light dark;
 
   --ground: #ffffff;
   --raised: #ffffff;
-  --control: #eff1f0;
-  --control-pressed: #e0e4e2;
-  --ink: #151817;
-  --ink-2: #5d6562;
-  --line: #dfe3e1;
-  --accent: #17694a;
-  --on-accent: #ffffff;
-  --danger: #b3261e;
+  --control: #f1f1f3;
+  --control-pressed: #e1e1e5;
+  --ink: #111112;
+  --ink-2: #66666b;
+  --line: #e1e1e4;
+  --accent: #ffc629;
+  --accent-pressed: #ecb210;
+  --on-accent: #111112;
+  --danger: #c22a1f;
   --on-danger: #ffffff;
-  --scrim: rgb(10 14 12 / 0.4);
+  --scrim: rgb(0 0 0 / 0.4);
 
   --caption: 0.8125rem;
   --secondary: 0.9375rem;
   --body: 1.0625rem;
-  --row-number: 1.375rem;
-  --title: 1.875rem;
-  --hero: 4.75rem;
+  --number: 2rem;
 
   --margin: 20px;
-  --radius-control: 10px;
-  --radius-dialog: 14px;
+  --radius-control: 12px;
+  --radius-dialog: 20px;
   --target: 44px;
+  --control-height: 52px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #101213;
-    --raised: #1b1e1f;
-    --control: #26292a;
-    --control-pressed: #34383a;
-    --ink: #f1f3f2;
-    --ink-2: #9ca4a1;
-    --line: #2a2e2f;
-    --accent: #7acba3;
-    --on-accent: #0b2419;
-    --danger: #ff8d84;
-    --on-danger: #3a0906;
-    --scrim: rgb(0 0 0 / 0.6);
+    --ground: #0c0c0d;
+    --raised: #1b1b1d;
+    --control: #232326;
+    --control-pressed: #343438;
+    --ink: #f5f5f6;
+    --ink-2: #9d9da3;
+    --line: #2a2a2d;
+    --danger: #ff8379;
+    --on-danger: #330603;
+    --scrim: rgb(0 0 0 / 0.65);
   }
 }
 
@@ -84,6 +85,10 @@ body {
   overflow-wrap: anywhere;
 }
 
+p {
+  text-wrap: pretty;
+}
+
 ul,
 ol {
   list-style: none;
@@ -111,15 +116,15 @@ button:disabled {
 
 input {
   outline: none;
-  caret-color: var(--accent);
+  caret-color: var(--ink);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -138,29 +143,51 @@ input:focus-visible {
     max(var(--margin), env(safe-area-inset-left));
 }
 
-.screen--forward {
-  animation: enter 0.24s var(--ease);
-  --from: 20px;
+.screen--forward,
+.screen--back {
+  --from: translateX(24px);
+  animation: enter 0.26s var(--ease);
 }
 
 .screen--back {
-  animation: enter 0.24s var(--ease);
-  --from: -20px;
+  --from: translateX(-24px);
+}
+
+.screen--forward:has(.navbar--modal) {
+  --from: translateY(40px);
 }
 
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateX(var(--from));
+    transform: var(--from);
   }
 }
 
-.title {
-  font-size: var(--title);
+.title,
+.home-header h1,
+.navbar h1 {
+  font-size: var(--number);
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  margin: 4px 0 16px;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.title {
+  margin: 4px 0 20px;
+}
+
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-title {
+  margin-bottom: 8px;
+  font-size: var(--body);
+  font-weight: 600;
 }
 
 .muted {
@@ -173,10 +200,6 @@ input:focus-visible {
   font-size: var(--secondary);
 }
 
-.text-danger {
-  color: var(--danger);
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -187,13 +210,21 @@ input:focus-visible {
 
 /* Buttons */
 .button {
-  min-height: var(--target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
   padding: 8px 20px;
   border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-  transition: opacity 0.15s;
+  transition: background-color 0.15s;
+}
+
+.button:active {
+  background: var(--accent-pressed);
 }
 
 .button--quiet {
@@ -201,40 +232,47 @@ input:focus-visible {
   color: var(--ink);
 }
 
-.button--quiet.text-danger {
-  color: var(--danger);
+.button--quiet:active {
+  background: var(--control-pressed);
 }
 
-.button--danger {
+.button--danger,
+.button--danger:active {
   background: var(--danger);
   color: var(--on-danger);
 }
 
-.text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--target);
-  color: var(--accent);
-  transition: opacity 0.15s;
-}
-
-.text-button.text-danger {
+.button.text-danger {
   color: var(--danger);
 }
 
-.text-button--strong {
-  font-weight: 600;
+.button:disabled {
+  background: var(--control);
+  color: var(--ink-2);
 }
 
-.button:active,
-.text-button:active {
-  opacity: 0.5;
+.button--wide {
+  width: 100%;
+  margin-top: 12px;
 }
 
-.button:disabled,
-.text-button:disabled {
-  opacity: 0.35;
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  margin-right: -10px; /* Aligns the glyph, not the target, with the margin. */
+  border-radius: var(--radius-control);
+  transition: background-color 0.15s;
+}
+
+.icon-button--start {
+  margin: 0 0 0 -12px;
+}
+
+.icon-button:active {
+  background: var(--control);
 }
 
 /* Bars */
@@ -243,34 +281,26 @@ input:focus-visible {
   top: 0;
   z-index: 1;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   padding: 4px 0;
   background: var(--ground);
 }
 
-.navbar__back {
-  gap: 0;
-  margin-left: -7px;
+.navbar--modal {
+  padding: 16px 0 12px;
 }
 
 .toolbar {
   position: sticky;
   bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin-top: auto;
-  padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
   background: var(--ground);
-  border-top: 1px solid var(--line);
 }
 
-.toolbar .text-button--strong svg {
-  margin-left: -4px;
-}
-
-.toolbar__hint {
-  color: var(--ink-2);
+.toolbar .button {
+  width: 100%;
 }
 
 /* Home */
@@ -278,25 +308,20 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 0 8px;
+  min-height: 76px;
+  padding: 16px 0;
 }
 
-.home-header h1 {
-  font-size: var(--title);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+.home-header__tools {
+  display: flex;
+  gap: 8px;
 }
 
 .update {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid var(--line);
-}
-
-.machines {
-  margin-bottom: 24px;
+  padding-bottom: 16px;
 }
 
 .machines li {
@@ -308,8 +333,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 72px;
-  padding: 12px 0;
+  padding: 14px 0 12px;
   color: inherit;
   text-decoration: none;
   -webkit-touch-callout: none;
@@ -317,7 +341,7 @@ input:focus-visible {
 }
 
 a.machine:active {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .machine__text {
@@ -325,47 +349,54 @@ a.machine:active {
   min-width: 0;
 }
 
+.machine__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 .machine__name {
-  display: block;
-  font-weight: 600;
   line-height: 1.3;
 }
 
 .machine__date {
+  flex: none;
   color: var(--ink-2);
   font-size: var(--caption);
 }
 
-.machine__values {
-  flex: none;
-  text-align: right;
-}
-
-.machine__weight {
+.machine__value {
   display: block;
-  font-size: var(--row-number);
+  font-size: 1.25rem;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
-.machine__weight small {
+.machine__value b {
+  font-size: var(--number);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.machine__unset {
+  display: block;
   color: var(--ink-2);
-  font-size: var(--secondary);
-  font-weight: 400;
-  letter-spacing: 0;
+  line-height: 40px;
 }
 
-.machine__plates {
-  font-size: var(--secondary);
+/* While reordering, the name matters more than the date. */
+.machine:has(.grip) .machine__date {
+  display: none;
 }
 
 .grip {
   display: grid;
+  flex: none;
   place-items: center;
   width: var(--target);
-  height: var(--target);
-  margin-right: -11px; /* Aligns the glyph, not the target, with the margin. */
+  height: var(--control-height);
+  margin-right: -10px;
   color: var(--ink-2);
   cursor: grab;
   touch-action: none;
@@ -392,7 +423,7 @@ a.machine:active {
 .empty h2 {
   margin-bottom: 4px;
   color: var(--ink);
-  font-size: var(--row-number);
+  font-size: 1.25rem;
   font-weight: 600;
 }
 
@@ -406,7 +437,7 @@ a.machine:active {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 68px;
+  min-height: 76px;
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
@@ -424,25 +455,25 @@ a.machine:active {
 
 .name-input {
   width: 100%;
-  min-height: 52px;
-  font-size: var(--row-number);
+  min-height: var(--control-height);
+  font-size: 1.25rem;
   font-weight: 600;
   border-bottom: 2px solid var(--line);
   transition: border-color 0.15s;
 }
 
 .name-input:focus {
-  border-color: var(--accent);
+  border-color: var(--ink);
 }
 
 .name-input + .field {
-  margin-top: 12px;
+  margin-top: 8px;
   border-top: 0;
 }
 
 ::placeholder {
   color: var(--ink-2);
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .weight {
@@ -460,7 +491,7 @@ a.machine:active {
 }
 
 .weight__field:focus-within {
-  border-color: var(--accent);
+  border-color: var(--ink);
 }
 
 .weight__field:has([aria-invalid='true']) {
@@ -470,7 +501,8 @@ a.machine:active {
 .weight__sizer,
 .weight__field input {
   min-width: 2ch;
-  font-size: var(--row-number);
+  height: var(--target);
+  font-size: 1.25rem;
   font-weight: 600;
   line-height: var(--target);
   letter-spacing: inherit;
@@ -481,11 +513,11 @@ a.machine:active {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: var(--target);
 }
 
 .weight__sizer {
   display: block;
+  padding-right: 3px; /* Room for the caret, or the field scrolls and clips a digit. */
   visibility: hidden;
   white-space: pre;
 }
@@ -499,8 +531,18 @@ a.machine:active {
 }
 
 .weight--large {
-  gap: 10px;
-  letter-spacing: -0.04em;
+  --size: 7rem;
+  gap: 8px;
+  letter-spacing: -0.05em;
+}
+
+/* Longer numbers step down so "52.5" and "102.25" still fit the narrowest iPhone. */
+.weight--large[data-length='4'] {
+  --size: 5.75rem;
+}
+
+.weight--large:is([data-length='5'], [data-length='6']) {
+  --size: 4.25rem;
 }
 
 .weight--large .weight__field {
@@ -508,54 +550,95 @@ a.machine:active {
 }
 
 .weight--large .weight__field:focus-within {
-  border-color: var(--accent);
+  border-color: var(--ink);
 }
 
+.weight--large .weight__field:has([aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+/* The row keeps one height, so a shorter number never moves the plates below it. */
 .weight--large .weight__sizer,
 .weight--large input {
   min-width: 1ch;
-  font-size: var(--hero);
+  height: 7rem;
+  font-size: var(--size);
   font-weight: 700;
-  line-height: 1.1;
-  height: 1.1em;
+  line-height: 7rem;
 }
 
 .weight--large .weight__unit {
-  font-size: var(--row-number);
-  letter-spacing: 0;
+  color: var(--ink);
+  font-size: var(--number);
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
-.stepper {
+.weight--large ::placeholder {
+  opacity: 0.3;
+}
+
+/* Plate counter */
+.counter {
   display: flex;
   flex: none;
   align-items: center;
 }
 
-.stepper button {
+.counter button {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: var(--target);
+  width: var(--control-height);
+  height: var(--control-height);
   border-radius: var(--radius-control);
   background: var(--control);
-  color: var(--accent);
   transition: background-color 0.15s;
 }
 
-.stepper button:active {
+.counter button:active {
   background: var(--control-pressed);
 }
 
-.stepper button:disabled {
+.counter button:disabled {
+  background: var(--control);
   color: var(--ink-2);
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
-.stepper output {
-  min-width: 44px;
-  font-size: var(--row-number);
-  font-weight: 600;
-  text-align: center;
+.counter__value {
+  display: grid;
+  justify-items: center;
+  min-width: 48px;
+}
+
+.counter output {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.slots {
+  display: flex;
+  gap: 4px;
+}
+
+.slots i {
+  width: 18px;
+  height: 8px;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 3px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.slots .is-on {
+  border-color: var(--ink);
+  background: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .slots .is-on {
+    border-color: var(--accent);
+  }
 }
 
 /* Machine */
@@ -563,54 +646,68 @@ a.machine:active {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: var(--target);
 }
 
-.current-weight {
-  padding-bottom: 16px;
+section[aria-label='Main weight'],
+.plates {
+  padding: 8px 0 16px;
   border-top: 1px solid var(--line);
 }
 
-.field--plates .stepper output {
-  font-size: var(--title);
-  font-weight: 700;
+.plates .counter {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.plates .counter button {
+  width: 88px;
+  height: 64px;
+}
+
+.plates .counter__value {
+  gap: 6px;
+}
+
+.plates .counter output {
+  font-size: 2.75rem;
+  line-height: 1;
+  letter-spacing: -0.025em;
 }
 
 .max-button {
   display: flex;
-  gap: 6px;
-  margin-bottom: -10px;
-  font-size: var(--secondary);
-}
-
-.status {
-  display: flex;
   align-items: center;
   gap: 12px;
-  height: 52px;
+  min-height: var(--target);
+  margin-right: -10px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
 }
 
-.status .button {
-  flex: 1;
+.max-button:active {
+  background: var(--control);
 }
 
-.status p {
-  display: flex;
+.save-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
   align-items: center;
-  gap: 16px;
+  padding-bottom: 16px;
+  animation: appear 0.2s var(--ease);
 }
 
-.history {
-  margin-top: 16px;
+.save-row--done {
+  grid-template-columns: 1fr auto;
 }
 
-.history h2 {
-  margin-bottom: 8px;
-  font-size: var(--body);
+.save-row--done p {
   font-weight: 600;
 }
 
-.history > .muted {
-  padding: 12px 0;
+.history {
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -622,15 +719,16 @@ a.machine:active {
   width: 100%;
   min-height: 48px;
   padding: 12px 0;
-  border-top: 1px solid var(--line);
   text-align: left;
-  user-select: text;
-  -webkit-user-select: text;
   transition: opacity 0.15s;
 }
 
+li + li .entry {
+  border-top: 1px solid var(--line);
+}
+
 .entry:active {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .entry--current .entry__value {
@@ -640,34 +738,43 @@ a.machine:active {
 .entry__date {
   display: flex;
   flex: none;
+  align-items: center;
   gap: 8px;
   color: var(--ink-2);
   font-size: var(--secondary);
 }
 
 .entry__date strong {
-  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
   font-weight: 600;
 }
 
+/* The pin: it marks the weight that is set now. */
+.entry__date strong::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .delete {
-  align-self: flex-start;
-  margin: 24px 0 calc(24px + env(safe-area-inset-bottom));
+  margin: 40px 0 max(24px, env(safe-area-inset-bottom));
 }
 
-/* Backup */
+/* Settings */
 .actions {
-  margin: 24px 0 12px;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 20px 0 12px;
 }
 
-.actions li {
-  border-top: 1px solid var(--line);
-}
-
-.actions .text-button {
-  width: 100%;
-  min-height: 52px;
+.actions .button {
+  padding: 8px;
 }
 
 .actions ~ p + p {
@@ -685,16 +792,16 @@ a.machine:active {
   border-radius: var(--radius-dialog);
   background: var(--raised);
   color: inherit;
-  animation: appear 0.18s var(--ease);
+  animation: appear 0.2s var(--ease);
 }
 
 .dialog--top {
-  margin-top: calc(env(safe-area-inset-top) + 9dvh);
+  margin-top: calc(env(safe-area-inset-top) + 7dvh);
 }
 
 .dialog::backdrop {
   background: var(--scrim);
-  animation: fade 0.18s;
+  animation: fade 0.2s;
 }
 
 @keyframes appear {
@@ -716,13 +823,21 @@ a.machine:active {
 
 .dialog h2 {
   margin-bottom: 4px;
-  font-size: var(--body);
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
-.dialog .field:first-child,
 .dialog .field:first-of-type {
   border-top: 0;
+}
+
+.dialog .counter__value {
+  min-width: 40px;
+}
+
+.dialog .field {
+  gap: 8px;
 }
 
 .dialog__actions {
@@ -739,9 +854,8 @@ a.machine:active {
 }
 
 .dialog__delete {
-  justify-content: center;
   width: 100%;
-  margin: 8px 0 -8px;
+  margin-top: 12px;
 }
 
 /* Storage error */
@@ -751,7 +865,7 @@ a.machine:active {
 }
 
 .notice h1 {
-  font-size: var(--row-number);
+  font-size: var(--number);
   font-weight: 600;
 }
 

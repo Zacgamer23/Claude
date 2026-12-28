@@ -1,30 +1,29 @@
 import { useState } from 'react';
 import type { Run } from '../App';
-import { PlusIcon } from '../components/Icons';
+import { PlusIcon, ReorderIcon, SettingsIcon } from '../components/Icons';
 import { ReorderList } from '../components/ReorderList';
 import { reorderMachines } from '../db';
-import { formatConfiguration, formatPlates, formatDay, type GymData, type Machine } from '../domain';
+import { formatConfiguration, formatDay, formatPlates, type GymData, type Machine } from '../domain';
 import { isInstalled, isIos } from '../pwa';
 import { hrefFor, type Route } from '../router';
 
 export function MachineSummary({ machine }: { machine: Machine }) {
   const { name, mainWeightKg, additionalPlateCount, updatedAt } = machine;
   return (
-    <>
-      <span className="machine__text">
+    <span className="machine__text">
+      <span className="machine__top">
         <span className="machine__name">{name}</span>
-        <span className="machine__date">{mainWeightKg === null ? 'No weight yet' : formatDay(updatedAt)}</span>
+        {mainWeightKg !== null && <span className="machine__date">{formatDay(updatedAt)}</span>}
       </span>
-      {mainWeightKg !== null && (
-        <span className="machine__values">
-          <span className="machine__weight">
-            {mainWeightKg}
-            <small> kg</small>
-          </span>
-          {additionalPlateCount > 0 && <span className="machine__plates"> + {formatPlates(additionalPlateCount)}</span>}
+      {mainWeightKg === null ? (
+        <span className="machine__unset">No weight yet</span>
+      ) : (
+        <span className="machine__value">
+          <b>{mainWeightKg}</b> kg
+          {additionalPlateCount > 0 && <span> + {formatPlates(additionalPlateCount)}</span>}
         </span>
       )}
-    </>
+    </span>
   );
 }
 
@@ -47,28 +46,42 @@ export function Home({ data, run, go, applyUpdate }: Props) {
     <>
       <header className="home-header">
         <h1>Gym Log</h1>
-        <button type="button" className="text-button" onClick={() => go({ name: 'backup' })}>
-          Backup
-        </button>
+        {!reordering && (
+          <div className="home-header__tools">
+            {machines.length > 1 && (
+              <button type="button" className="icon-button" aria-label="Reorder" onClick={() => setReordering(true)}>
+                <ReorderIcon />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Settings"
+              onClick={() => go({ name: 'settings' })}
+            >
+              <SettingsIcon />
+            </button>
+          </div>
+        )}
       </header>
 
       {applyUpdate && (
-        <p className="update">
+        <div className="update">
           A new version is ready.
-          <button type="button" className="text-button" onClick={applyUpdate}>
+          <button type="button" className="button button--quiet" onClick={applyUpdate}>
             Update
           </button>
-        </p>
+        </div>
       )}
 
       {machines.length === 0 ? (
         <div className="empty">
           <h2>No machines yet</h2>
-          <p>Add the first machine you use and the weight you have on it.</p>
+          <p>Add a machine and the weight you use on it.</p>
           {isIos() && !isInstalled() && (
             <p>
-              Before you start, tap Share, then Add to Home Screen, and use Gym Log from there. Anything you enter in
-              Safari stays in Safari.
+              First, tap Share, then Add to Home Screen, and use Gym Log from there. Anything you enter in Safari stays
+              in Safari.
             </p>
           )}
         </div>
@@ -99,24 +112,14 @@ export function Home({ data, run, go, applyUpdate }: Props) {
 
       <footer className="toolbar">
         {reordering ? (
-          <>
-            <span className="toolbar__hint">Drag to reorder</span>
-            <button type="button" className="text-button text-button--strong" onClick={() => setReordering(false)}>
-              Done
-            </button>
-          </>
+          <button type="button" className="button button--quiet" onClick={() => setReordering(false)}>
+            Done
+          </button>
         ) : (
-          <>
-            <button type="button" className="text-button text-button--strong" onClick={() => go({ name: 'new' })}>
-              <PlusIcon />
-              Add machine
-            </button>
-            {machines.length > 1 && (
-              <button type="button" className="text-button" onClick={() => setReordering(true)}>
-                Reorder
-              </button>
-            )}
-          </>
+          <button type="button" className="button" onClick={() => go({ name: 'new' })}>
+            <PlusIcon />
+            Add machine
+          </button>
         )}
       </footer>
     </>
