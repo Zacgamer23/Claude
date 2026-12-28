@@ -1,3 +1,4 @@
+import { Button } from './components/Button';
 import { useCallback, useEffect, useState } from 'react';
 import { Dialog } from './components/Dialog';
 import { dayNames, groupByDay } from './days';
@@ -14,7 +15,8 @@ import { SettingsScreen } from './screens/Settings';
 export type Run = (change: () => Promise<unknown>) => Promise<boolean>;
 
 function describe(error: unknown): string {
-  if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'This device is out of storage space.';
+  if (error instanceof DOMException && error.name === 'QuotaExceededError')
+    return 'This device is out of storage space.';
   if (error instanceof DOMException) return 'The browser’s storage didn’t respond.';
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
@@ -69,9 +71,9 @@ export function App() {
           Your data hasn’t been changed. Private browsing and full storage are the usual causes. Closing the app
           completely and opening it again often helps.
         </p>
-        <button type="button" className="button" onClick={() => void load()}>
+        <Button className="button" onClick={() => void load()}>
           Try again
-        </button>
+        </Button>
       </main>
     );
   }
@@ -101,9 +103,9 @@ export function App() {
         <Dialog title="That didn’t work" placement="center" onClose={() => setSaveError(null)}>
           <p>{saveError} Nothing was changed.</p>
           <div className="dialog__stack">
-            <button type="button" className="button" data-autofocus onClick={() => setSaveError(null)}>
+            <Button className="button" data-autofocus onClick={() => setSaveError(null)}>
               OK
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

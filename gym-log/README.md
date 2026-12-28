@@ -122,6 +122,7 @@ React, TypeScript and Vite. React is the only runtime dependency.
 | `src/domain.ts` | Data types, validation and formatting |
 | `src/db.ts` | IndexedDB: schema, migrations and every change, each in one transaction |
 | `src/days.ts` | Grouping the list into days |
+| `src/haptics.ts`, `src/components/TapSurface.tsx` | Haptics, and what iOS allows |
 | `src/backup.ts` | Export, and strict validation of imported files |
 | `src/router.ts` | Hash navigation and the unsaved-change guard |
 | `src/sw.ts`, `src/pwa.ts` | Offline cache and updates |

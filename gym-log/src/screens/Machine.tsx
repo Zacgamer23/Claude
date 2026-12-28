@@ -1,3 +1,5 @@
+import { play } from '../haptics';
+import { Button } from '../components/Button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Run } from '../App';
 import { Confirm } from '../components/Dialog';
@@ -82,6 +84,7 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
     });
     setSaving(false);
     if (done) {
+      play('success');
       // Only now, once the new values are on screen, so the old ones never flash.
       setDraft(null);
       setJustSaved(addedId);
@@ -98,23 +101,18 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
   return (
     <>
       <nav className="navbar">
-        <button type="button" className="icon-button icon-button--start" aria-label="Machines" onClick={back}>
+        <Button className="icon-button icon-button--start" aria-label="Machines" onClick={back}>
           <BackIcon />
-        </button>
+        </Button>
       </nav>
       <div className="title-row">
         <h1 className="title">
           {machine.name}
           {machine.day && <small>{machine.day}</small>}
         </h1>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Edit machine"
-          onClick={() => setDialog({ name: 'edit' })}
-        >
+        <Button className="icon-button" aria-label="Edit machine" onClick={() => setDialog({ name: 'edit' })}>
           <PencilIcon />
-        </button>
+        </Button>
       </div>
 
       <form
@@ -127,14 +125,9 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
         <section aria-label="Main weight">
           <div className="section-label">
             Main weight
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Edit main weight"
-              onClick={() => weightRef.current?.focus()}
-            >
+            <Button className="icon-button" aria-label="Edit main weight" onClick={() => weightRef.current?.focus()}>
               <PencilIcon />
-            </button>
+            </Button>
           </div>
           <WeightInput
             ref={weightRef}
@@ -159,18 +152,17 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
 
         {changed ? (
           <div className="save-row">
-            <button type="button" className="button button--quiet" onClick={discard}>
+            <Button className="button button--quiet" onClick={discard}>
               Cancel
-            </button>
-            <button type="submit" className="button" disabled={saving}>
+            </Button>
+            <Button type="submit" className="button" disabled={saving}>
               Save
-            </button>
+            </Button>
           </div>
         ) : justSaved ? (
           <div className="save-row save-row--done">
             <p role="status">Saved</p>
-            <button
-              type="button"
+            <Button
               className="button button--quiet"
               onClick={() => {
                 setJustSaved(null);
@@ -178,7 +170,7 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
               }}
             >
               Undo
-            </button>
+            </Button>
           </div>
         ) : null}
       </form>
@@ -193,8 +185,7 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
           <ol>
             {history.map((record, index) => (
               <li key={record.id}>
-                <button
-                  type="button"
+                <Button
                   className={index === 0 ? 'entry entry--current' : 'entry'}
                   onClick={() => setDialog({ name: 'correct', record })}
                 >
@@ -203,20 +194,16 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
                     {index === 0 && <strong>Current</strong>}
                     <time dateTime={new Date(record.timestamp).toISOString()}>{formatWhen(record.timestamp)}</time>
                   </span>
-                </button>
+                </Button>
               </li>
             ))}
           </ol>
         )}
       </section>
 
-      <button
-        type="button"
-        className="button button--quiet text-danger delete"
-        onClick={() => setDialog({ name: 'delete' })}
-      >
+      <Button className="button button--quiet text-danger delete" onClick={() => setDialog({ name: 'delete' })}>
         Delete machine
-      </button>
+      </Button>
 
       {dialog?.name === 'edit' && <EditMachineDialog machine={machine} days={days} run={run} onClose={close} />}
       {dialog?.name === 'correct' && (
@@ -236,7 +223,9 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
           onConfirm={() => {
             close();
             setJustSaved(null);
-            void run(() => deleteRecord(dialog.record.id));
+            void run(() => deleteRecord(dialog.record.id)).then((done) => {
+              if (done) play('remove');
+            });
           }}
         >
           {describeEntryRemoval(dialog.record, history)}
@@ -252,7 +241,9 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
             close();
             setGuard(null);
             void run(() => deleteMachine(machine.id)).then((done) => {
-              if (done) back();
+              if (!done) return;
+              play('remove');
+              back();
             });
           }}
         >

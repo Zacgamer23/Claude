@@ -1,3 +1,4 @@
+import { Button } from './Button';
 import { useState } from 'react';
 import { MAX_DAY_LENGTH } from '../domain';
 import { PlusIcon } from './Icons';
@@ -20,9 +21,8 @@ export function DayPicker({ days, value, onChange }: Props) {
         {days.map((day) => {
           const selected = !creating && day === value;
           return (
-            <button
+            <Button
               key={day}
-              type="button"
               className="option"
               aria-pressed={selected}
               onClick={() => {
@@ -31,11 +31,10 @@ export function DayPicker({ days, value, onChange }: Props) {
               }}
             >
               {day}
-            </button>
+            </Button>
           );
         })}
-        <button
-          type="button"
+        <Button
           className="option"
           aria-pressed={creating}
           onClick={() => {
@@ -45,7 +44,7 @@ export function DayPicker({ days, value, onChange }: Props) {
         >
           <PlusIcon />
           New day
-        </button>
+        </Button>
       </div>
       {creating && (
         <input

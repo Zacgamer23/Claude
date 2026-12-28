@@ -1,3 +1,5 @@
+import { play } from '../haptics';
+import { Button } from '../components/Button';
 import { useRef, useState } from 'react';
 import type { Run } from '../App';
 import { BackupError, readBackupFile, saveBackupFile, type Backup } from '../backup';
@@ -39,6 +41,7 @@ export function SettingsScreen({ data, run, onBack }: { data: GymData; run: Run;
   const restore = async (backup: Backup) => {
     setPending(null);
     if (await run(() => replaceAll(backup.data))) {
+      play('success');
       setMessage({ kind: 'done', text: `Restored ${machineCount(backup.data.machines.length)}.` });
     }
   };
@@ -46,9 +49,9 @@ export function SettingsScreen({ data, run, onBack }: { data: GymData; run: Run;
   return (
     <>
       <nav className="navbar">
-        <button type="button" className="icon-button icon-button--start" aria-label="Machines" onClick={onBack}>
+        <Button className="icon-button icon-button--start" aria-label="Machines" onClick={onBack}>
           <BackIcon />
-        </button>
+        </Button>
       </nav>
       <h1 className="title">Settings</h1>
       <h2 className="section-title">Backup</h2>
@@ -57,17 +60,16 @@ export function SettingsScreen({ data, run, onBack }: { data: GymData; run: Run;
         export a backup now and then and keep the file somewhere safe.
       </p>
       <div className="actions">
-        <button
-          type="button"
+        <Button
           className="button button--quiet"
           disabled={data.machines.length === 0}
           onClick={() => void exportBackup()}
         >
           Export backup
-        </button>
-        <button type="button" className="button button--quiet" onClick={() => fileRef.current?.click()}>
+        </Button>
+        <Button className="button button--quiet" onClick={() => fileRef.current?.click()}>
           Import backup
-        </button>
+        </Button>
         <input
           ref={fileRef}
           type="file"
