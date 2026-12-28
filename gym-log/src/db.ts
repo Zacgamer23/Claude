@@ -1,5 +1,7 @@
+import { groupByDay, matchDay, dayNames } from './days';
 import {
   historyOf,
+  isValidDay,
   isValidName,
   isValidPlateCount,
   isValidWeight,
@@ -116,14 +118,20 @@ async function transact<T>(mode: IDBTransactionMode, work: (stores: Stores) => P
   }
 }
 
-function getMachines(stores: Stores): Promise<Machine[]> {
-  return result(stores.machines.getAll() as IDBRequest<Machine[]>);
+/** Machines saved before days existed have no `day`. They read as having none. */
+type StoredMachine = Omit<Machine, 'day'> & { day?: string | null };
+
+const readMachine = (stored: StoredMachine): Machine => ({ ...stored, day: stored.day ?? null });
+
+async function getMachines(stores: Stores): Promise<Machine[]> {
+  const stored = await result(stores.machines.getAll() as IDBRequest<StoredMachine[]>);
+  return stored.map(readMachine);
 }
 
 async function getMachine(stores: Stores, id: string): Promise<Machine> {
-  const machine = await result(stores.machines.get(id) as IDBRequest<Machine | undefined>);
+  const machine = await result(stores.machines.get(id) as IDBRequest<StoredMachine | undefined>);
   if (!machine) throw new Error('This machine no longer exists.');
-  return machine;
+  return readMachine(machine);
 }
 
 async function getRecord(stores: Stores, id: string): Promise<HistoryRecord> {
@@ -165,7 +173,14 @@ export function loadAll(): Promise<GymData> {
   });
 }
 
-export function createMachine(newName: string, now = Date.now()): Promise<Machine> {
+/** A typed day name, cleaned up and matched to an existing day. Empty means no day. */
+function resolveDay(text: string, machines: readonly Machine[]): string | null {
+  const day = matchDay(text, dayNames(groupByDay(machines))) || null;
+  check(isValidDay(day), 'Choose a shorter name for the day.');
+  return day;
+}
+
+export function createMachine(newName: string, day = '', now = Date.now()): Promise<Machine> {
   return transact('readwrite', async (stores) => {
     const name = newName.trim();
     check(isValidName(name), 'Enter a name.');
@@ -173,6 +188,7 @@ export function createMachine(newName: string, now = Date.now()): Promise<Machin
     const machine: Machine = {
       id: newId(),
       name,
+      day: resolveDay(day, existing),
       mainWeightKg: null,
       additionalPlateCount: 0,
       createdAt: now,
@@ -184,11 +200,13 @@ export function createMachine(newName: string, now = Date.now()): Promise<Machin
   });
 }
 
-export function renameMachine(id: string, newName: string): Promise<void> {
+export function editMachine(id: string, newName: string, day: string): Promise<void> {
   return transact('readwrite', async (stores) => {
     const name = newName.trim();
     check(isValidName(name), 'Enter a name.');
-    stores.machines.put({ ...(await getMachine(stores, id)), name });
+    const machines = await getMachines(stores);
+    const machine = await getMachine(stores, id);
+    stores.machines.put({ ...machine, name, day: resolveDay(day, machines) });
   });
 }
 
@@ -252,17 +270,26 @@ export function deleteMachine(id: string): Promise<void> {
   });
 }
 
-export function reorderMachines(ids: readonly string[]): Promise<void> {
+/** Stores the order of the whole list, and which day each machine is in. */
+export function arrangeMachines(arrangement: readonly { id: string; day: string | null }[]): Promise<void> {
   return transact('readwrite', async (stores) => {
+    check(
+      arrangement.every(({ day }) => isValidDay(day)),
+      'Choose a shorter name for the day.',
+    );
     const machines = await getMachines(stores);
-    const position = new Map(ids.map((id, index) => [id, index]));
+    const places = new Map(arrangement.map(({ id, day }, index) => [id, { index, day }]));
     machines
       // Anything not listed (added in another tab, say) keeps its order at the end.
       .sort(
         (a, b) =>
-          (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity) || a.displayOrder - b.displayOrder,
+          (places.get(a.id)?.index ?? Infinity) - (places.get(b.id)?.index ?? Infinity) ||
+          a.displayOrder - b.displayOrder,
       )
-      .forEach((machine, displayOrder) => stores.machines.put({ ...machine, displayOrder }));
+      .forEach((machine, displayOrder) => {
+        const place = places.get(machine.id);
+        stores.machines.put({ ...machine, displayOrder, day: place ? place.day : machine.day });
+      });
   });
 }
 

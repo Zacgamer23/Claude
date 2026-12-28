@@ -177,6 +177,15 @@ input:focus-visible {
   margin: 4px 0 20px;
 }
 
+.title small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: var(--body);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .title-row {
   display: flex;
   align-items: flex-start;
@@ -303,6 +312,12 @@ input:focus-visible {
   width: 100%;
 }
 
+.toolbar--pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 /* Home */
 .home-header {
   display: flex;
@@ -324,7 +339,7 @@ input:focus-visible {
   padding-bottom: 16px;
 }
 
-.machines li {
+.machines li:not(.day) {
   border-top: 1px solid var(--line);
   background: var(--ground);
 }
@@ -412,6 +427,97 @@ a.machine:active {
   background: var(--control);
   box-shadow: -20px 0 var(--control), 20px 0 var(--control); /* Reaches the screen edges. */
   transition: none;
+}
+
+/* A day. The only heavy line in the app, so divisions stand out from rows while scrolling. */
+.day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  border-top: 2px solid var(--ink);
+}
+
+.day[hidden] {
+  display: none;
+}
+
+.machines + .machines {
+  margin-top: 32px;
+}
+
+.day__name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.day__name--none {
+  color: var(--ink-2);
+}
+
+.day__tools {
+  display: flex;
+  flex: none;
+}
+
+.day__tools .icon-button:not(:last-child) {
+  margin-right: 0;
+}
+
+.icon-button:disabled {
+  background: none;
+  opacity: 0.25;
+}
+
+/* Choosing a day */
+.days {
+  margin-top: 20px;
+  border: 0;
+}
+
+.days legend {
+  margin-bottom: 8px;
+}
+
+.days legend small {
+  margin-left: 4px;
+  color: var(--ink-2);
+  font-size: var(--caption);
+}
+
+.days__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target);
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+.option svg {
+  flex: none;
+  width: 18px;
+}
+
+.option[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.days .name-input {
+  margin-top: 8px;
 }
 
 .empty {
@@ -799,6 +905,11 @@ li + li .entry {
   margin-top: 12px;
 }
 
+.dialog__note {
+  margin-top: 8px;
+  text-align: center;
+}
+
 /* Storage error */
 .notice {
   justify-content: center;
@@ -819,7 +930,7 @@ li + li .entry {
   *::before,
   *::after,
   *::backdrop {
-    animation: none !important;
-    transition: none !important;
+    animation: none;
+    transition: none;
   }
 }

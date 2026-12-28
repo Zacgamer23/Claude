@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Dialog } from './components/Dialog';
+import { dayNames, groupByDay } from './days';
 import { loadAll } from './db';
 import type { GymData } from './domain';
 import { registerServiceWorker } from './pwa';
@@ -78,13 +79,15 @@ export function App() {
   const { route } = router;
   const machine = route.name === 'machine' ? data.machines.find((m) => m.id === route.id) : undefined;
 
+  const days = dayNames(groupByDay(data.machines));
+
   let screen;
   if (route.name === 'new') {
-    screen = <NewMachineScreen run={run} onClose={router.back} />;
+    screen = <NewMachineScreen days={days} initialDay={route.day ?? ''} run={run} onClose={router.back} />;
   } else if (route.name === 'settings') {
     screen = <SettingsScreen data={data} run={run} onBack={router.back} />;
   } else if (machine) {
-    screen = <MachineScreen machine={machine} records={data.records} run={run} router={router} />;
+    screen = <MachineScreen machine={machine} days={days} records={data.records} run={run} router={router} />;
   } else {
     screen = <Home data={data} run={run} go={router.go} applyUpdate={applyUpdate} />;
   }

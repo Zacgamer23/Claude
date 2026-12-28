@@ -67,3 +67,15 @@ export const GripIcon = () => (
     <path d="M5 9h14M5 15h14" />
   </Icon>
 );
+
+export const UpIcon = () => (
+  <Icon>
+    <path d="M6 15l6-6 6 6" />
+  </Icon>
+);
+
+export const DownIcon = () => (
+  <Icon>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);

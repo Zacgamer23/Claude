@@ -7,9 +7,9 @@ import { WeightInput } from '../components/WeightInput';
 import { deleteMachine, deleteRecord, saveConfiguration } from '../db';
 import { formatConfiguration, formatWhen, historyOf, parseWeight, type HistoryRecord, type Machine } from '../domain';
 import type { Router } from '../router';
-import { CorrectEntryDialog, RenameDialog } from './MachineDialogs';
+import { CorrectEntryDialog, EditMachineDialog } from './MachineDialogs';
 
-type OpenDialog = { name: 'rename' | 'delete' | 'leave' } | { name: 'correct' | 'delete-entry'; record: HistoryRecord };
+type OpenDialog = { name: 'edit' | 'delete' | 'leave' } | { name: 'correct' | 'delete-entry'; record: HistoryRecord };
 
 interface Draft {
   weight: string;
@@ -18,12 +18,13 @@ interface Draft {
 
 interface Props {
   machine: Machine;
+  days: string[];
   records: HistoryRecord[];
   run: Run;
   router: Router;
 }
 
-export function MachineScreen({ machine, records, run, router }: Props) {
+export function MachineScreen({ machine, days, records, run, router }: Props) {
   const history = historyOf(records, machine.id);
   const saved: Draft = {
     weight: machine.mainWeightKg === null ? '' : String(machine.mainWeightKg),
@@ -102,8 +103,16 @@ export function MachineScreen({ machine, records, run, router }: Props) {
         </button>
       </nav>
       <div className="title-row">
-        <h1 className="title">{machine.name}</h1>
-        <button type="button" className="icon-button" aria-label="Rename" onClick={() => setDialog({ name: 'rename' })}>
+        <h1 className="title">
+          {machine.name}
+          {machine.day && <small>{machine.day}</small>}
+        </h1>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Edit machine"
+          onClick={() => setDialog({ name: 'edit' })}
+        >
           <PencilIcon />
         </button>
       </div>
@@ -209,7 +218,7 @@ export function MachineScreen({ machine, records, run, router }: Props) {
         Delete machine
       </button>
 
-      {dialog?.name === 'rename' && <RenameDialog machine={machine} run={run} onClose={close} />}
+      {dialog?.name === 'edit' && <EditMachineDialog machine={machine} days={days} run={run} onClose={close} />}
       {dialog?.name === 'correct' && (
         <CorrectEntryDialog
           record={dialog.record}

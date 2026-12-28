@@ -2,11 +2,11 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as db from '../src/db';
-import { historyOf, type Configuration } from '../src/domain';
+import { historyOf, type Configuration, type Machine } from '../src/domain';
 
 const at = (mainWeightKg: number, additionalPlateCount = 0): Configuration => ({ mainWeightKg, additionalPlateCount });
 async function add(name: string, mainWeightKg: number | null = null, now = 1000) {
-  const machine = await db.createMachine(name, now);
+  const machine = await db.createMachine(name, '', now);
   if (mainWeightKg !== null) await db.saveConfiguration(machine.id, at(mainWeightKg), now);
   return machine;
 }
@@ -48,7 +48,7 @@ describe('machines', () => {
   it('renames without touching history or the date', async () => {
     const { id } = await add('Bicep', 20);
     const before = await read(id);
-    await db.renameMachine(id, 'Biceps Curl');
+    await db.editMachine(id, 'Biceps Curl', '');
     const after = await read(id);
     expect(after.machine).toEqual({ ...before.machine, name: 'Biceps Curl' });
     expect(after.history).toEqual(before.history);
@@ -65,9 +65,32 @@ describe('machines', () => {
 
   it('reorders, and adds new machines at the end', async () => {
     const [a, b, c] = [await add('A'), await add('B'), await add('C')];
-    await db.reorderMachines([c.id, a.id, b.id]);
+    await db.arrangeMachines([c, a, b]);
     await add('D');
     expect((await db.loadAll()).machines.map((m) => m.name)).toEqual(['C', 'A', 'B', 'D']);
+  });
+});
+
+describe('days', () => {
+  it('joins an existing day whatever the capitals, accents or spaces', async () => {
+    await db.createMachine('Press', 'Tríceps');
+    const { day } = await db.createMachine('Fondos', ' triceps ');
+    expect(day).toBe('Tríceps');
+    expect((await db.createMachine('Curl')).day).toBeNull();
+  });
+
+  it('moves a machine to another day without touching its weight or history', async () => {
+    const { id } = await add('Press', 45);
+    const before = await read(id);
+    await db.editMachine(id, 'Press', 'Pecho');
+    const after = await read(id);
+    expect(after).toEqual({ ...before, machine: { ...before.machine, day: 'Pecho' } });
+  });
+
+  it('rejects a name that is too long', async () => {
+    await expect(db.createMachine('Press', 'x'.repeat(41))).rejects.toThrow();
+    const { id } = await add('A');
+    await expect(db.arrangeMachines([{ id, day: 'x'.repeat(41) }])).rejects.toThrow();
   });
 });
 
@@ -91,7 +114,7 @@ describe('changing the configuration', () => {
     const { machine, history } = await read(id);
     expect(Object.keys(history[0] ?? {}).sort()).toEqual(['additionalPlateCount', 'id', 'machineId', 'mainWeightKg', 'timestamp']);
     expect(Object.keys(machine).sort()).toEqual([
-      'additionalPlateCount', 'createdAt', 'displayOrder', 'id', 'mainWeightKg', 'name', 'updatedAt',
+      'additionalPlateCount', 'createdAt', 'day', 'displayOrder', 'id', 'mainWeightKg', 'name', 'updatedAt',
     ]);
   });
 
@@ -155,9 +178,10 @@ describe('correcting mistakes', () => {
 describe('integrity', () => {
   it('keeps working with machines saved by the first versions, which had a maximum', async () => {
     const old = { id: 'a', name: 'Curl', mainWeightKg: 20, additionalPlateCount: 1, maxAdditionalPlates: 1, createdAt: 1, updatedAt: 1, displayOrder: 0 };
-    await db.replaceAll({ machines: [old], records: [{ id: 'r', machineId: 'a', timestamp: 1, ...at(20, 1) }] });
+    await db.replaceAll({ machines: [old as unknown as Machine], records: [{ id: 'r', machineId: 'a', timestamp: 1, ...at(20, 1) }] });
     await db.saveConfiguration('a', at(20, 4), 2);
     const { machine, history } = await read('a');
+    expect(machine.day).toBeNull();
     expect(machine.additionalPlateCount).toBe(4);
     expect(history.map((r) => r.additionalPlateCount)).toEqual([4, 1]);
   });

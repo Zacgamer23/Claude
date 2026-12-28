@@ -54,7 +54,16 @@ interface ConfirmProps {
   secondary?: { label: string; onSelect: () => void } | undefined;
 }
 
-export function Confirm({ title, children, action, destructive, cancel = 'Cancel', onConfirm, onClose, secondary }: ConfirmProps) {
+export function Confirm({
+  title,
+  children,
+  action,
+  destructive,
+  cancel = 'Cancel',
+  onConfirm,
+  onClose,
+  secondary,
+}: ConfirmProps) {
   return (
     <Dialog title={title} placement="center" onClose={onClose}>
       <p>{children}</p>
