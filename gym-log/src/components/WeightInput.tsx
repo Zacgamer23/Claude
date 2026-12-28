@@ -13,7 +13,7 @@ interface Props {
 /** A number that grows with its content, so "kg" always sits right beside it. */
 export function WeightInput({ id, value, onChange, size = 'regular', invalid = false, describedBy, ref }: Props) {
   return (
-    <label className={`weight weight--${size}`} htmlFor={id}>
+    <label className={`weight weight--${size}`} data-length={value.length} htmlFor={id}>
       <span className="weight__field">
         <span className="weight__sizer" aria-hidden="true">
           {value || '–'}

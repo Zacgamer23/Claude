@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import type { Run } from '../App';
 import { Dialog } from '../components/Dialog';
-import { Stepper } from '../components/Stepper';
+import { PlateCounter } from '../components/PlateCounter';
 import { WeightInput } from '../components/WeightInput';
 import { correctRecord, renameMachine, setMaxPlates } from '../db';
-import { MAX_NAME_LENGTH, MAX_PLATES, formatFull, formatPlates, parseWeight, type HistoryRecord, type Machine } from '../domain';
+import {
+  MAX_NAME_LENGTH,
+  MAX_PLATES,
+  formatFull,
+  formatPlates,
+  parseWeight,
+  type HistoryRecord,
+  type Machine,
+} from '../domain';
 
 function Actions({ onClose, disabled = false }: { onClose: () => void; disabled?: boolean }) {
   return (
@@ -73,7 +81,7 @@ export function MaxPlatesDialog({ machine, inUse, run, onClose }: MaxProps) {
       >
         <div className="field">
           <div className="field__label">{machine.name}</div>
-          <Stepper label="Maximum additional plates" value={max} min={inUse} max={MAX_PLATES} onChange={setMax} />
+          <PlateCounter label="Maximum additional plates" value={max} min={inUse} max={MAX_PLATES} onChange={setMax} />
         </div>
         {inUse > 0 && max === inUse && (
           <p className="muted">
@@ -138,7 +146,7 @@ export function CorrectEntryDialog({ record, maxPlates, run, onClose, onDelete }
         )}
         <div className="field">
           <div className="field__label">Additional plates</div>
-          <Stepper
+          <PlateCounter
             label="Additional plates"
             value={plates}
             // An old entry may have been made when the maximum was higher.
@@ -149,7 +157,7 @@ export function CorrectEntryDialog({ record, maxPlates, run, onClose, onDelete }
         <p className="muted">This fixes the entry itself. Its date stays the same.</p>
         <Actions onClose={onClose} />
       </form>
-      <button type="button" className="text-button text-danger dialog__delete" onClick={onDelete}>
+      <button type="button" className="button button--quiet text-danger dialog__delete" onClick={onDelete}>
         Delete entry
       </button>
     </Dialog>

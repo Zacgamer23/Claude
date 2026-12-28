@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-function Icon({ size = 22, children }: { size?: number; children: ReactNode }) {
+function Icon({ size = 24, children }: { size?: number; children: ReactNode }) {
   return (
     <svg
       width={size}
@@ -8,7 +8,7 @@ function Icon({ size = 22, children }: { size?: number; children: ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -36,14 +36,34 @@ export const BackIcon = () => (
   </Icon>
 );
 
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+
 export const PencilIcon = () => (
-  <Icon size={18}>
-    <path d="M4 20l.9-4.2L16.2 4.5a1.8 1.8 0 0 1 2.6 0l.7.7a1.8 1.8 0 0 1 0 2.6L8.2 19.1 4 20zM14 6.8l3.2 3.2" />
+  <Icon size={20}>
+    <path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19z" />
+  </Icon>
+);
+
+export const ReorderIcon = () => (
+  <Icon>
+    <path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4" />
+  </Icon>
+);
+
+export const SettingsIcon = () => (
+  <Icon>
+    <path d="M4 8h7M19 8h1M4 16h1M13 16h7" />
+    <circle cx="15" cy="8" r="3" />
+    <circle cx="9" cy="16" r="3" />
   </Icon>
 );
 
 export const GripIcon = () => (
   <Icon>
-    <path d="M5 9.5h14M5 14.5h14" />
+    <path d="M5 9h14M5 15h14" />
   </Icon>
 );

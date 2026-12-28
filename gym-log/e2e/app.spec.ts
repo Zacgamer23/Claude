@@ -67,7 +67,7 @@ test('create, change, record history, undo and correct', async ({ page, site }) 
   await expect(button(page, 'Remove one plate')).toBeDisabled();
   await button(page, 'Add one plate').click();
   await expect(button(page, 'Add one plate')).toBeDisabled();
-  await button(page, 'Edit').click();
+  await button(page, 'Edit main weight').click();
   await expect(weight(page)).toBeFocused();
   await weight(page).fill('27,5');
   await button(page, 'Save').click();
@@ -206,7 +206,7 @@ test('works with the server gone: load, add, change, export and import', async (
   await expect(entries(reopened)).toHaveText(['50 kg', '45 kg']);
 
   await button(reopened, 'Machines').click();
-  await button(reopened, 'Backup').click();
+  await button(reopened, 'Settings').click();
   // Take the download path; the system share sheet can't be automated.
   await reopened.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined }));
   const downloading = reopened.waitForEvent('download');
@@ -221,7 +221,7 @@ test('works with the server gone: load, add, change, export and import', async (
   await reopened.getByRole('dialog').getByRole('button', { name: 'Delete machine' }).click();
   await expect(rows(reopened)).toHaveCount(1);
 
-  await button(reopened, 'Backup').click();
+  await button(reopened, 'Settings').click();
   const input = reopened.locator('input[type=file]');
   await input.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
   await expect(reopened.getByRole('status')).toContainText('isn’t a Gym Log backup. Your data hasn’t changed.');
