@@ -54,3 +54,8 @@ ni intenta que parezcan personas diferentes.
 Un único archivo, `index.html`, sin dependencias externas: HTML, CSS y JavaScript
 en vanilla. Los temas y las cuentas sugeridas están en el objeto `NICHES`, al
 principio del `<script>` — se pueden añadir o editar ahí.
+
+## Otro proyecto en este repositorio
+
+[`gym-log/`](gym-log/README.md) es una aplicación independiente: una lista de máquinas de
+gimnasio y sus pesos, que funciona sin conexión. No comparte nada con esta página.
