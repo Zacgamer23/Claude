@@ -10,6 +10,8 @@ export interface Configuration {
 export interface Machine {
   id: string;
   name: string;
+  /** The division of the list it belongs to, such as "Legs", or null. */
+  day: string | null;
   /** null until the first weight is saved. Otherwise always equal to the newest record. */
   mainWeightKg: number | null;
   additionalPlateCount: number;
@@ -32,12 +34,17 @@ export interface GymData {
 }
 
 export const MAX_NAME_LENGTH = 60;
+export const MAX_DAY_LENGTH = 40;
 export const MAX_WEIGHT_KG = 999;
 /** Only a sanity limit for the counter and imported files, not something to configure. */
 export const MAX_PLATES = 20;
 
 export function isValidName(value: unknown): value is string {
   return typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= MAX_NAME_LENGTH;
+}
+
+export function isValidDay(value: unknown): value is string | null {
+  return value === null || (isValidName(value) && value.length <= MAX_DAY_LENGTH);
 }
 
 export function isValidWeight(value: unknown): value is number {

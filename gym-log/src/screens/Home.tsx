@@ -1,31 +1,12 @@
 import { useState } from 'react';
 import type { Run } from '../App';
 import { PlusIcon, ReorderIcon, SettingsIcon } from '../components/Icons';
-import { ReorderList } from '../components/ReorderList';
-import { reorderMachines } from '../db';
-import { formatConfiguration, formatDay, formatPlates, type GymData, type Machine } from '../domain';
+import { MachineSummary } from '../components/MachineSummary';
+import { groupByDay } from '../days';
+import { formatConfiguration, type GymData, type Machine } from '../domain';
 import { isInstalled, isIos } from '../pwa';
 import { hrefFor, type Route } from '../router';
-
-export function MachineSummary({ machine }: { machine: Machine }) {
-  const { name, mainWeightKg, additionalPlateCount, updatedAt } = machine;
-  return (
-    <span className="machine__text">
-      <span className="machine__top">
-        <span className="machine__name">{name}</span>
-        {mainWeightKg !== null && <span className="machine__date">{formatDay(updatedAt)}</span>}
-      </span>
-      {mainWeightKg === null ? (
-        <span className="machine__unset">No weight yet</span>
-      ) : (
-        <span className="machine__value">
-          <b>{mainWeightKg}</b> kg
-          {additionalPlateCount > 0 && <span> + {formatPlates(additionalPlateCount)}</span>}
-        </span>
-      )}
-    </span>
-  );
-}
+import { Organize } from './Organize';
 
 function label({ name, mainWeightKg, additionalPlateCount }: Machine): string {
   return `${name}, ${mainWeightKg === null ? 'no weight yet' : formatConfiguration({ mainWeightKg, additionalPlateCount })}`;
@@ -40,16 +21,18 @@ interface Props {
 
 export function Home({ data, run, go, applyUpdate }: Props) {
   const { machines } = data;
-  const [reordering, setReordering] = useState(false);
+  const groups = groupByDay(machines);
+  const byId = new Map(machines.map((m) => [m.id, m]));
+  const [organizing, setOrganizing] = useState(false);
 
   return (
     <>
       <header className="home-header">
         <h1>Gym Log</h1>
-        {!reordering && (
+        {!organizing && (
           <div className="home-header__tools">
-            {machines.length > 1 && (
-              <button type="button" className="icon-button" aria-label="Reorder" onClick={() => setReordering(true)}>
+            {machines.length > 0 && (
+              <button type="button" className="icon-button" aria-label="Organize" onClick={() => setOrganizing(true)}>
                 <ReorderIcon />
               </button>
             )}
@@ -85,43 +68,64 @@ export function Home({ data, run, go, applyUpdate }: Props) {
             </p>
           )}
         </div>
-      ) : reordering ? (
-        <ReorderList machines={machines} onReorder={(ids) => run(() => reorderMachines(ids))} />
+      ) : organizing ? (
+        <Organize machines={machines} run={run} onDone={() => setOrganizing(false)} />
       ) : (
-        <ul className="machines" aria-label="Machines">
-          {machines.map((machine) => {
-            const route: Route = { name: 'machine', id: machine.id };
-            return (
-              <li key={machine.id}>
-                <a
-                  className="machine"
-                  href={hrefFor(route)}
-                  aria-label={label(machine)}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    go(route);
-                  }}
-                >
-                  <MachineSummary machine={machine} />
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        groups.map((group) =>
+          group.ids.length === 0 ? null : (
+            <section key={group.name ?? ''} className="machines">
+              {groups.length > 1 && (
+                <div className="day">
+                  <h2 className={group.name === null ? 'day__name day__name--none' : 'day__name'}>
+                    {group.name ?? 'No day'}
+                  </h2>
+                  {group.name !== null && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Add machine to ${group.name}`}
+                      onClick={() => go({ name: 'new', ...(group.name && { day: group.name }) })}
+                    >
+                      <PlusIcon />
+                    </button>
+                  )}
+                </div>
+              )}
+              <ul aria-label={group.name ?? (groups.length > 1 ? 'No day' : 'Machines')}>
+                {group.ids.map((id) => {
+                  const machine = byId.get(id);
+                  if (!machine) return null;
+                  const route: Route = { name: 'machine', id };
+                  return (
+                    <li key={id}>
+                      <a
+                        className="machine"
+                        href={hrefFor(route)}
+                        aria-label={label(machine)}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          go(route);
+                        }}
+                      >
+                        <MachineSummary machine={machine} />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ),
+        )
       )}
 
-      <footer className="toolbar">
-        {reordering ? (
-          <button type="button" className="button button--quiet" onClick={() => setReordering(false)}>
-            Done
-          </button>
-        ) : (
+      {!organizing && (
+        <footer className="toolbar">
           <button type="button" className="button" onClick={() => go({ name: 'new' })}>
             <PlusIcon />
             Add machine
           </button>
-        )}
-      </footer>
+        </footer>
+      )}
     </>
   );
 }

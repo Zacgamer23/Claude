@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { Run } from '../App';
+import { DayPicker } from '../components/DayPicker';
 import { Dialog } from '../components/Dialog';
 import { PlateCounter } from '../components/PlateCounter';
 import { WeightInput } from '../components/WeightInput';
-import { correctRecord, renameMachine } from '../db';
+import { correctRecord, editMachine } from '../db';
 import { MAX_NAME_LENGTH, formatFull, parseWeight, type HistoryRecord, type Machine } from '../domain';
 
 function Actions({ onClose, disabled = false }: { onClose: () => void; disabled?: boolean }) {
@@ -19,16 +20,27 @@ function Actions({ onClose, disabled = false }: { onClose: () => void; disabled?
   );
 }
 
-export function RenameDialog({ machine, run, onClose }: { machine: Machine; run: Run; onClose: () => void }) {
+export function EditMachineDialog({
+  machine,
+  days,
+  run,
+  onClose,
+}: {
+  machine: Machine;
+  days: string[];
+  run: Run;
+  onClose: () => void;
+}) {
   const [name, setName] = useState(machine.name);
+  const [day, setDay] = useState(machine.day ?? '');
   return (
-    <Dialog title="Rename machine" onClose={onClose}>
+    <Dialog title="Edit machine" onClose={onClose}>
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === '') return;
-          void run(() => renameMachine(machine.id, name)).then((done) => {
+          void run(() => editMachine(machine.id, name, day)).then((done) => {
             if (done) onClose();
           });
         }}
@@ -45,6 +57,7 @@ export function RenameDialog({ machine, run, onClose }: { machine: Machine; run:
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
+        <DayPicker days={days} value={day} onChange={setDay} />
         <Actions onClose={onClose} disabled={name.trim() === ''} />
       </form>
     </Dialog>

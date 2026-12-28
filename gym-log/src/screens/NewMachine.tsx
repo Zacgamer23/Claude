@@ -1,12 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Run } from '../App';
 import { CloseIcon } from '../components/Icons';
+import { DayPicker } from '../components/DayPicker';
 import { createMachine } from '../db';
 import { MAX_NAME_LENGTH } from '../domain';
 import { requestPersistentStorage } from '../pwa';
 
-export function NewMachineScreen({ run, onClose }: { run: Run; onClose: () => void }) {
+interface Props {
+  days: string[];
+  initialDay: string;
+  run: Run;
+  onClose: () => void;
+}
+
+export function NewMachineScreen({ days, initialDay, run, onClose }: Props) {
   const [name, setName] = useState('');
+  const [day, setDay] = useState(days.includes(initialDay) ? initialDay : '');
   const [saving, setSaving] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -15,7 +24,7 @@ export function NewMachineScreen({ run, onClose }: { run: Run; onClose: () => vo
   const save = async () => {
     if (saving || name.trim() === '') return;
     setSaving(true);
-    const saved = await run(() => createMachine(name));
+    const saved = await run(() => createMachine(name, day));
     setSaving(false);
     if (saved) {
       requestPersistentStorage();
@@ -50,6 +59,7 @@ export function NewMachineScreen({ run, onClose }: { run: Run; onClose: () => vo
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
+      <DayPicker days={days} value={day} onChange={setDay} />
       <button type="submit" className="button button--wide" disabled={name.trim() === '' || saving}>
         Add
       </button>

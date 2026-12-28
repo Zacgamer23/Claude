@@ -150,7 +150,7 @@ test('rename, delete, and refresh on a machine', async ({ page, site }) => {
   await add(page, 'Pres');
   await machine(page, 'Pres').click();
   await expect(page.getByText('Each weight you save')).toBeVisible();
-  await button(page, 'Rename').click();
+  await button(page, 'Edit machine').click();
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Name', { exact: true }).fill('Chest Press');
   await page.keyboard.press('Enter');
@@ -168,7 +168,7 @@ test('rename, delete, and refresh on a machine', async ({ page, site }) => {
 test('reorder by dragging and by keyboard', async ({ page, site }) => {
   await page.goto(site.url);
   for (const name of ['A', 'B', 'C']) await add(page, `Machine ${name}`);
-  await button(page, 'Reorder').click();
+  await button(page, 'Organize').click();
   const from = await button(page, /Move Machine A/).boundingBox();
   const to = await button(page, /Move Machine C/).boundingBox();
   if (!from || !to) throw new Error('grips not visible');
@@ -183,6 +183,63 @@ test('reorder by dragging and by keyboard', async ({ page, site }) => {
   await button(page, 'Done').click();
   await page.reload();
   await expect(names).toHaveText(['Machine C', 'Machine B', 'Machine A']);
+});
+
+test('divide the list into days', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Prensa');
+  const day = (name: string) => page.getByRole('list', { name, exact: true }).getByRole('listitem');
+
+  // Create a day while adding a machine.
+  await button(page, 'Add machine').click();
+  await page.keyboard.type('Press banca');
+  await button(page, 'New day').click();
+  await expect(page.getByLabel('Day name')).toBeFocused();
+  await page.keyboard.type('Pecho, hombro y tríceps');
+  await page.keyboard.press('Enter');
+  await expect(day('Pecho, hombro y tríceps')).toHaveText([/Press banca/]);
+  await expect(day('No day')).toHaveText([/Prensa/]);
+
+  // The + beside a day adds straight to it.
+  await button(page, 'Add machine to Pecho, hombro y tríceps').click();
+  await page.keyboard.type('Aperturas');
+  await page.keyboard.press('Enter');
+  await expect(day('Pecho, hombro y tríceps')).toHaveText([/Press banca/, /Aperturas/]);
+
+  // Create a day while organizing, and drag a machine into it.
+  await button(page, 'Organize').click();
+  await button(page, 'New day').click();
+  await page.keyboard.type('Pierna');
+  await button(page, 'Create').click();
+  const from = await button(page, /Move Prensa/).boundingBox();
+  const heading = await page.getByRole('heading', { name: 'Pierna' }).boundingBox();
+  if (!from || !heading) throw new Error('rows not visible');
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, heading.y + 60, { steps: 8 });
+  await page.mouse.up();
+  await button(page, 'Move Pierna up').click();
+  await button(page, 'Edit Pierna').click();
+  await page.getByLabel('Day name').fill('Pierna y glúteo');
+  await button(page, 'Save').click();
+  await button(page, 'Done').click();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Pierna y glúteo', 'Pecho, hombro y tríceps']);
+  await expect(day('Pierna y glúteo')).toHaveText([/Prensa/]);
+
+  // Change a machine's day from its own screen, then remove a day.
+  await machine(page, 'Aperturas').click();
+  await button(page, 'Edit machine').click();
+  await button(page, 'Pierna y glúteo').click();
+  await button(page, 'Save').click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Pierna y glúteo');
+  await button(page, 'Machines').click();
+  await button(page, 'Organize').click();
+  await button(page, 'Edit Pierna y glúteo').click();
+  await button(page, 'Remove day').click();
+  await button(page, 'Done').click();
+  await expect(day('No day')).toHaveText([/Prensa/, /Aperturas/]);
+  await expect(day('Pecho, hombro y tríceps')).toHaveText([/Press banca/]);
 });
 
 test('works with the server gone: load, add, change, export and import', async ({ page, site, context }) => {

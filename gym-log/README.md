@@ -6,6 +6,10 @@ Each machine has two separate values: a **main weight** in kg and a **number of 
 plates**. Gym Log never assigns a weight to a plate and never adds the two together. Every
 saved change is kept in that machine's history.
 
+The list can be divided into days with any name you like, such as *Legs* or *Chest and triceps*.
+Choose a day when adding or editing a machine, or tap the arrows on the main screen to create
+days and drag machines between them.
+
 It is an installable web app that works offline. There is no server, account or tracking:
 your data stays in the browser storage of your device.
 
@@ -117,6 +121,7 @@ React, TypeScript and Vite. React is the only runtime dependency.
 | --- | --- |
 | `src/domain.ts` | Data types, validation and formatting |
 | `src/db.ts` | IndexedDB: schema, migrations and every change, each in one transaction |
+| `src/days.ts` | Grouping the list into days |
 | `src/backup.ts` | Export, and strict validation of imported files |
 | `src/router.ts` | Hash navigation and the unsaved-change guard |
 | `src/sw.ts`, `src/pwa.ts` | Offline cache and updates |
