@@ -35,6 +35,8 @@ export function EditMachineDialog({
 }) {
   const [name, setName] = useState(machine.name);
   const [day, setDay] = useState(machine.day ?? '');
+  const [resistance, setResistance] = useState(String(machine.startingResistanceKg ?? ''));
+  const [error, setError] = useState<string | null>(null);
   return (
     <Dialog title="Edit machine" onClose={onClose}>
       <form
@@ -42,7 +44,13 @@ export function EditMachineDialog({
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === '') return;
-          void run(() => editMachine(machine.id, name, day)).then((done) => {
+          // Optional: left empty, the machine simply has none.
+          const parsed = resistance.trim() === '' ? null : parseWeight(resistance);
+          if (parsed && !parsed.ok) {
+            setError(parsed.message);
+            return;
+          }
+          void run(() => editMachine(machine.id, { name, day, startingResistanceKg: parsed?.value ?? null })).then((done) => {
             if (!done) return;
             play('success');
             onClose();
@@ -62,6 +70,29 @@ export function EditMachineDialog({
           onChange={(event) => setName(event.target.value)}
         />
         <DayPicker days={days} value={day} onChange={setDay} />
+        <div className="field">
+          <div className="field__label">Starting resistance</div>
+          <WeightInput
+            id="starting-resistance"
+            label="Starting resistance"
+            value={resistance}
+            invalid={error !== null}
+            describedBy={error ? 'resistance-error' : 'resistance-note'}
+            onChange={(value) => {
+              setResistance(value);
+              setError(null);
+            }}
+          />
+        </div>
+        {error ? (
+          <p id="resistance-error" className="error" role="alert">
+            {error}
+          </p>
+        ) : (
+          <p id="resistance-note" className="muted">
+            Optional. What the machine weighs with nothing added.
+          </p>
+        )}
         <Actions onClose={onClose} disabled={name.trim() === ''} />
       </form>
     </Dialog>

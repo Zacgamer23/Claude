@@ -12,6 +12,11 @@ export interface Machine {
   name: string;
   /** The division of the list it belongs to, such as "Legs", or null. */
   day: string | null;
+  /**
+   * What the machine itself weighs before anything is added, if known. A fact about the
+   * machine, like its name: it has no history and is never added to the main weight.
+   */
+  startingResistanceKg: number | null;
   /** null until the first weight is saved. Otherwise always equal to the newest record. */
   mainWeightKg: number | null;
   additionalPlateCount: number;

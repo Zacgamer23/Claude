@@ -3,7 +3,7 @@ import { groupByDay, moveDay, moveRow, removeDay, renameDay, type DayGroup } fro
 import type { Machine } from '../src/domain';
 
 const machine = (id: string, day: string | null): Machine => ({
-  id, name: id, day, mainWeightKg: null, additionalPlateCount: 0, createdAt: 0, updatedAt: 0, displayOrder: 0,
+  id, name: id, day, startingResistanceKg: null, mainWeightKg: null, additionalPlateCount: 0, createdAt: 0, updatedAt: 0, displayOrder: 0,
 });
 const groups: DayGroup[] = [
   { name: null, ids: ['x'] },

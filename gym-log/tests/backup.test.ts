@@ -4,8 +4,8 @@ import type { GymData } from '../src/domain';
 
 const sample = (): GymData => ({
   machines: [
-    { id: 'a', name: 'Chest Press', day: 'Pecho, hombro y tríceps', mainWeightKg: 52.5, additionalPlateCount: 0, createdAt: 1, updatedAt: 9, displayOrder: 0 },
-    { id: 'b', name: '<b>Curl</b>', day: null, mainWeightKg: null, additionalPlateCount: 0, createdAt: 2, updatedAt: 2, displayOrder: 1 },
+    { id: 'a', name: 'Chest Press', day: 'Pecho, hombro y tríceps', startingResistanceKg: 12.5, mainWeightKg: 52.5, additionalPlateCount: 0, createdAt: 1, updatedAt: 9, displayOrder: 0 },
+    { id: 'b', name: '<b>Curl</b>', day: null, startingResistanceKg: null, mainWeightKg: null, additionalPlateCount: 0, createdAt: 2, updatedAt: 2, displayOrder: 1 },
   ],
   records: [
     { id: 'r1', machineId: 'a', timestamp: 5, mainWeightKg: 45, additionalPlateCount: 2 },
@@ -36,6 +36,11 @@ describe('backups', () => {
     expect(parseBackup(old).data.machines.map((m) => m.day)).toEqual([null, null]);
   });
 
+  it('reads machines from before the starting resistance existed as having none', () => {
+    const old = altered((f) => f.machines.forEach((m: Record<string, unknown>) => delete m.startingResistanceKg));
+    expect(parseBackup(old).data.machines.map((m) => m.startingResistanceKg)).toEqual([null, null]);
+  });
+
   it('drops unknown properties', () => {
     expect(parseBackup(altered((f) => (f.machines[0].extra = 1))).data).toEqual(sample());
   });
@@ -52,6 +57,7 @@ describe('backups', () => {
     ['a fractional plate count', altered((f) => (f.records[0].additionalPlateCount = 1.5))],
     ['an absurd plate count', altered((f) => (f.records[0].additionalPlateCount = 500))],
     ['an empty name', altered((f) => (f.machines[0].name = ''))],
+    ['a negative starting resistance', altered((f) => (f.machines[0].startingResistanceKg = -1))],
     ['an empty day', altered((f) => (f.machines[0].day = ''))],
     ['a day that isn’t text', altered((f) => (f.machines[0].day = 3))],
     ['a bad timestamp', altered((f) => (f.records[0].timestamp = 'yesterday'))],
