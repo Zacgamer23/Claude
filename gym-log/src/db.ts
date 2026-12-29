@@ -118,10 +118,15 @@ async function transact<T>(mode: IDBTransactionMode, work: (stores: Stores) => P
   }
 }
 
-/** Machines saved before days existed have no `day`. They read as having none. */
-type StoredMachine = Omit<Machine, 'day'> & { day?: string | null };
+/** Machines saved by earlier versions lack these properties. They read as having none. */
+type Later = 'day' | 'startingResistanceKg';
+type StoredMachine = Omit<Machine, Later> & Partial<Pick<Machine, Later>>;
 
-const readMachine = (stored: StoredMachine): Machine => ({ ...stored, day: stored.day ?? null });
+const readMachine = (stored: StoredMachine): Machine => ({
+  ...stored,
+  day: stored.day ?? null,
+  startingResistanceKg: stored.startingResistanceKg ?? null,
+});
 
 async function getMachines(stores: Stores): Promise<Machine[]> {
   const stored = await result(stores.machines.getAll() as IDBRequest<StoredMachine[]>);
@@ -189,6 +194,7 @@ export function createMachine(newName: string, day = '', now = Date.now()): Prom
       id: newId(),
       name,
       day: resolveDay(day, existing),
+      startingResistanceKg: null,
       mainWeightKg: null,
       additionalPlateCount: 0,
       createdAt: now,
@@ -200,13 +206,21 @@ export function createMachine(newName: string, day = '', now = Date.now()): Prom
   });
 }
 
-export function editMachine(id: string, newName: string, day: string): Promise<void> {
+export interface MachineDetails {
+  name: string;
+  day: string;
+  startingResistanceKg: number | null;
+}
+
+export function editMachine(id: string, details: MachineDetails): Promise<void> {
   return transact('readwrite', async (stores) => {
-    const name = newName.trim();
+    const { startingResistanceKg } = details;
+    const name = details.name.trim();
     check(isValidName(name), 'Enter a name.');
+    check(startingResistanceKg === null || isValidWeight(startingResistanceKg), 'Enter a valid starting resistance.');
     const machines = await getMachines(stores);
     const machine = await getMachine(stores, id);
-    stores.machines.put({ ...machine, name, day: resolveDay(day, machines) });
+    stores.machines.put({ ...machine, name, day: resolveDay(details.day, machines), startingResistanceKg });
   });
 }
 

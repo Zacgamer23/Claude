@@ -109,6 +109,9 @@ export function MachineScreen({ machine, days, records, run, router }: Props) {
         <h1 className="title">
           {machine.name}
           {machine.day && <small>{machine.day}</small>}
+          {machine.startingResistanceKg !== null && (
+            <small>Starting resistance {machine.startingResistanceKg} kg</small>
+          )}
         </h1>
         <Button className="icon-button" aria-label="Edit machine" onClick={() => setDialog({ name: 'edit' })}>
           <PencilIcon />

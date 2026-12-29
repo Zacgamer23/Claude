@@ -50,11 +50,14 @@ function readMachine(value: unknown, index: number): Machine {
   const fail = () => new BackupError(`Machine ${index + 1} in this file is damaged.`);
   if (!isObject(value)) throw fail();
   const { id, name, mainWeightKg, additionalPlateCount, createdAt, updatedAt, displayOrder } = value;
-  const day = value.day ?? null; // Missing in backups made before days existed.
+  // Missing in backups made before these existed.
+  const day = value.day ?? null;
+  const startingResistanceKg = value.startingResistanceKg ?? null;
   if (
     !isId(id) ||
     !isValidName(name) ||
     !isValidDay(day) ||
+    !(startingResistanceKg === null || isValidWeight(startingResistanceKg)) ||
     !(mainWeightKg === null || isValidWeight(mainWeightKg)) ||
     !isValidPlateCount(additionalPlateCount) ||
     !isTimestamp(createdAt) ||
@@ -66,7 +69,17 @@ function readMachine(value: unknown, index: number): Machine {
   }
   // Built field by field, so unknown properties never reach the database. That includes
   // maxAdditionalPlates, which backups from the first versions still contain.
-  return { id, name, day, mainWeightKg, additionalPlateCount, createdAt, updatedAt, displayOrder };
+  return {
+    id,
+    name,
+    day,
+    startingResistanceKg,
+    mainWeightKg,
+    additionalPlateCount,
+    createdAt,
+    updatedAt,
+    displayOrder,
+  };
 }
 
 function readRecord(value: unknown, index: number): HistoryRecord {

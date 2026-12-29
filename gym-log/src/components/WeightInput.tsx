@@ -4,6 +4,7 @@ interface Props {
   id: string;
   value: string;
   onChange: (value: string) => void;
+  label?: string;
   size?: 'large' | 'regular';
   invalid?: boolean;
   describedBy?: string | undefined;
@@ -11,7 +12,16 @@ interface Props {
 }
 
 /** A number that grows with its content, so "kg" always sits right beside it. */
-export function WeightInput({ id, value, onChange, size = 'regular', invalid = false, describedBy, ref }: Props) {
+export function WeightInput({
+  id,
+  value,
+  onChange,
+  label = 'Main weight',
+  size = 'regular',
+  invalid = false,
+  describedBy,
+  ref,
+}: Props) {
   return (
     <label className={`weight weight--${size}`} data-length={value.length} htmlFor={id}>
       <span className="weight__field">
@@ -28,7 +38,7 @@ export function WeightInput({ id, value, onChange, size = 'regular', invalid = f
           size={1}
           maxLength={6}
           placeholder="–"
-          aria-label="Main weight in kg"
+          aria-label={`${label} in kg`}
           aria-invalid={invalid}
           aria-describedby={describedBy}
           value={value}

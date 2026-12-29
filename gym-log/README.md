@@ -10,6 +10,9 @@ The list can be divided into days with any name you like, such as *Legs* or *Che
 Choose a day when adding or editing a machine, or tap the arrows on the main screen to create
 days and drag machines between them.
 
+The pencil on a machine's screen also takes an optional starting resistance: what the machine
+weighs with nothing added. It is only shown there, never added to the main weight.
+
 It is an installable web app that works offline. There is no server, account or tracking:
 your data stays in the browser storage of your device.
 

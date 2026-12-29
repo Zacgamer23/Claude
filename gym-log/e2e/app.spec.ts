@@ -242,6 +242,34 @@ test('divide the list into days', async ({ page, site }) => {
   await expect(day('Pecho, hombro y tríceps')).toHaveText([/Press banca/]);
 });
 
+test('the pencil sets an optional starting resistance, kept apart from the weight', async ({ page, site }) => {
+  await page.goto(site.url);
+  await add(page, 'Press', '40');
+  await machine(page, 'Press').click();
+  const field = page.getByLabel('Starting resistance in kg');
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Press');
+
+  await button(page, 'Edit machine').click();
+  await expect(field).toHaveValue('');
+  await field.fill('12,555');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await field.fill('12,5');
+  await button(page, 'Save').click();
+  await expect(heading).toContainText('Starting resistance 12.5 kg');
+  await expect(weight(page)).toHaveValue('40');
+  await expect(entries(page)).toHaveText(['40 kg']);
+
+  await page.reload();
+  await expect(heading).toContainText('Starting resistance 12.5 kg');
+  await button(page, 'Edit machine').click();
+  await expect(field).toHaveValue('12.5');
+  await field.fill('');
+  await button(page, 'Save').click();
+  await expect(heading).toHaveText('Press');
+});
+
 test('every tap ticks once, before the control reacts, and the control reacts once', async ({ page, site }) => {
   await page.addInitScript(() => {
     const log: string[] = [];

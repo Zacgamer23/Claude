@@ -48,7 +48,7 @@ describe('machines', () => {
   it('renames without touching history or the date', async () => {
     const { id } = await add('Bicep', 20);
     const before = await read(id);
-    await db.editMachine(id, 'Biceps Curl', '');
+    await db.editMachine(id, { name: 'Biceps Curl', day: '', startingResistanceKg: null });
     const after = await read(id);
     expect(after.machine).toEqual({ ...before.machine, name: 'Biceps Curl' });
     expect(after.history).toEqual(before.history);
@@ -82,9 +82,30 @@ describe('days', () => {
   it('moves a machine to another day without touching its weight or history', async () => {
     const { id } = await add('Press', 45);
     const before = await read(id);
-    await db.editMachine(id, 'Press', 'Pecho');
+    await db.editMachine(id, { name: 'Press', day: 'Pecho', startingResistanceKg: null });
     const after = await read(id);
     expect(after).toEqual({ ...before, machine: { ...before.machine, day: 'Pecho' } });
+  });
+
+  it('sets, changes and clears the starting resistance without touching weight or history', async () => {
+    const { id } = await add('Press', 45);
+    const before = await read(id);
+    expect(before.machine?.startingResistanceKg).toBeNull();
+    for (const startingResistanceKg of [12.5, 20, 0, null]) {
+      await db.editMachine(id, { name: 'Press', day: '', startingResistanceKg });
+      expect(await read(id)).toEqual({ ...before, machine: { ...before.machine, startingResistanceKg } });
+    }
+    await expect(db.editMachine(id, { name: 'Press', day: '', startingResistanceKg: -1 })).rejects.toThrow();
+  });
+
+  it('keeps the starting resistance when the weight changes or entries are deleted', async () => {
+    const { id } = await add('Press');
+    await db.editMachine(id, { name: 'Press', day: '', startingResistanceKg: 20 });
+    const record = await db.saveConfiguration(id, { mainWeightKg: 50, additionalPlateCount: 1 });
+    expect((await read(id)).machine).toMatchObject({ mainWeightKg: 50, startingResistanceKg: 20 });
+    if (record) await db.deleteRecord(record.id);
+    await db.arrangeMachines([{ id, day: 'Pecho' }]);
+    expect((await read(id)).machine).toMatchObject({ mainWeightKg: null, startingResistanceKg: 20 });
   });
 
   it('rejects a name that is too long', async () => {
@@ -114,7 +135,7 @@ describe('changing the configuration', () => {
     const { machine, history } = await read(id);
     expect(Object.keys(history[0] ?? {}).sort()).toEqual(['additionalPlateCount', 'id', 'machineId', 'mainWeightKg', 'timestamp']);
     expect(Object.keys(machine).sort()).toEqual([
-      'additionalPlateCount', 'createdAt', 'day', 'displayOrder', 'id', 'mainWeightKg', 'name', 'updatedAt',
+      'additionalPlateCount', 'createdAt', 'day', 'displayOrder', 'id', 'mainWeightKg', 'name', 'startingResistanceKg', 'updatedAt',
     ]);
   });
 
